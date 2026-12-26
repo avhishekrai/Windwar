@@ -362,3 +362,7 @@ select {
 
 /* Wrap the survival inventory and commands so long inventory values never cover missions. */
 #kit{max-width:48vw}#supplies,#actions{white-space:pre-line;overflow-wrap:anywhere}
+
+/* Keep the active danger warning clear of the expedition journal. */
+#vitals { left:auto; right:3.6%; top:auto; bottom:16%; z-index:2; }
+@media(max-width:720px){#vitals{bottom:29%;max-width:41vw;}}

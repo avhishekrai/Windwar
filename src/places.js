@@ -3,10 +3,14 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { height, random, noise } from "./land.js";
 import { rockMaterial } from "./textures.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import {buildCity} from "./city.js";
+import {district,oldTown,oldLot} from "./district.js";
 const sites = [
   ["Sunrise Ridge", 0, 0, 23],
   ["The Watch Gate", 18, -36, 9],
   ["Juniper Hollow", -64, -63, 11],
+  ["Old Quarter", oldTown.x, oldTown.z, 60],
+  ["Greyhaven", district.x, district.z, 75],
   ["Alder Lake", 0, -234, 136],
   ["Whiteveil Falls", -155, -299, 44],
   ["The Stone Span", 154, -110, 12],
@@ -17,6 +21,7 @@ const sites = [
   ["Foxglove Shelter", 520, 480, 14],
 ];
 export function places(world, ui, photo) {
+  buildCity(world);
   const rand = random(128),
     stone = [];
   const material = rockMaterial(0xddcdb4);
@@ -127,7 +132,7 @@ export function places(world, ui, photo) {
       photo();
   });
   return (p, dt) => {
-    let found = sites.find(([, x, z, r]) => Math.hypot(p.x - x, p.z - z) < r);
+    let found = sites.find(([name, x, z, r]) => name==="Old Quarter"?oldLot(p.x,p.z):Math.hypot(p.x - x, p.z - z) < r);
     if (found !== active || !journal.textContent) {
       active = found;
       if (found && !visited.has(found[0])) {

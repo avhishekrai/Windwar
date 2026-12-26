@@ -179,6 +179,7 @@ export function createBear(bank, a, scene) {
         play(idle, dt);
       }
     }
+    if(a.hp&&a.fireRoll)root.rotateZ(a.fireRoll);
     root.updateMatrixWorld(true);
     center.makeTranslation(
       chest

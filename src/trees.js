@@ -21,6 +21,7 @@ const wood = new T.MeshStandardMaterial({
   metalness: 1,
   roughness: 1,
 });
+sway(wood,false,true);
 function spray(broad) {
   return texture(512, (c, r) => {
     function stroke(x, y, X, Y, width, color) {

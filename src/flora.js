@@ -175,6 +175,7 @@ export function batch(parent, g, mat, rows, shadow = true) {
     obj.setMatrixAt(i, dummy.matrix);
     obj.setColorAt(i, tint.set(color));
   });
+  if(mat.userData.windDepth)obj.customDepthMaterial=mat.userData.windDepth;
   obj.castShadow = shadow;
   obj.receiveShadow = true;
   parent.add(obj);

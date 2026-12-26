@@ -1,3 +1,4 @@
+import {cityLot} from "./district.js";
 import TerrainWorker from "./terrain.worker.js?worker&inline";
 import * as T from "three";
 import { tile, height } from "./land.js";
@@ -124,7 +125,7 @@ export class World {
         this.gz,
         (a, b) => this.sample(a, b),
         this.q,
-        (a,b)=>this.campClear?.(a,b)??false,
+        (a,b)=>cityLot(a,b)||this.campClear?.(a,b),
       );
     }
   }
@@ -164,7 +165,7 @@ export class World {
       y < b + size &&
       (a - x) ** 2 + (c - z) ** 2 < (r + radius) ** 2;
     return !!(
-      this.campBlock?.(x, y, z, r, h) ||
+      this.oldTownBlock?.(x,y,z,r,h) || this.cityBlock?.(x,y,z,r,h) || this.campBlock?.(x, y, z, r, h) ||
       this.landmarks.some(overlaps) ||
       this.obstacles
         ?.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8))

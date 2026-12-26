@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import * as T from "three";
+import {createSpread} from "./src/wildfire.js";
+import {wind,windDirection,rainStrength} from "./src/weatherUniforms.js";
+import {groundTorches} from "./src/groundTorches.js";
+
+const p=new T.Vector3(60,5,10);
+for(const dx of [-1,1]){
+ wind.value=.85;windDirection.value.set(dx,0);rainStrength.value=0;
+ const world={sample:()=>({h:5,slope:.1}),obstacles:new Map()};
+ const tx=p.x+5*dx;
+ world.obstacles.set(Math.floor(tx/8)*4096+1,[[tx,5,p.z,.3,10]]);
+ const sim=createSpread(world);sim.ignite(p);
+ for(let i=0;i<50;i++)sim.update(.2,p);
+ const cells=[...sim.marks.values()];
+ assert(cells.some(a=>a.tree),"Downwind tree should ignite");
+ assert(cells.some(a=>dx*(a.x-p.x)>5),"Front should advance");
+ assert(!cells.some(a=>dx*(a.x-p.x)<-2),"No strong upwind spread");
+ rainStrength.value=dx===1?.21:1;
+ for(let i=0;i<30;i++)sim.update(.2,p);
+ assert.equal(sim.active.size,0);
+ sim.ignite(new T.Vector3(85,5,10));assert.equal(sim.active.size,0);
+ rainStrength.value=0;
+ for(let i=0;i<155;i++)sim.update(1,p);
+ assert.equal(sim.active.size,0);assert.equal(sim.marks.size,0);
+}
+const scene=new T.Scene(),world={scene,sample:x=>({h:x>63?-3:5,slope:.1}),heightAt:()=>5,blocked:()=>false};
+windDirection.value.set(1,0);
+const sim=createSpread(world);sim.ignite(p);sim.update(9,p);
+assert([...sim.marks.values()].every(a=>a.x<=63),"No spread into lake");
+const stick=new T.Group();stick.position.set(56,6,10);
+const drop=groundTorches(world,stick,new T.MeshStandardMaterial());
+drop.launch(new T.Vector3(1,0,0));
+for(let i=0;i<130;i++)drop.update(1/30,p);
+assert(scene.getObjectByName('Wildfire').visible);
+rainStrength.value=1;
+for(let i=0;i<150;i++)drop.update(1/30,p);
+assert(!scene.getObjectByName('Wildfire').visible);
+assert(!scene.getObjectByName('Ground flame').visible);
+assert.equal(scene.getObjectByName('Ground torch glow').intensity,0);
+console.log("Verified thrown torch ignition, tree spread, opposite wind directions, water barrier, rain extinction and regrowth.");

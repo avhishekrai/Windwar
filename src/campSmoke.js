@@ -1,5 +1,5 @@
 import * as T from "three";
-import {wind,rainStrength} from "./weatherUniforms.js";
+import {wind,windDirection,rainStrength} from "./weatherUniforms.js";
 
 const N=40, clamp=T.MathUtils.clamp, TAU=Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -97,8 +97,8 @@ export function createCampSmoke(scene,root){
      const a=p.age,t=a/p.life;
      const gust=.85+.21*Math.sin(time*.61)+.13*Math.sin(time*1.28);
      // Slow buoyant ascent and spreading eddies that drift with the game's wind.
-     p.x+=dt*((.09+.42*wind.value*gust)*smooth(0,1,a)+Math.sin(a*1.7+p.phase)*(.055+.095*t));
-     p.z+=dt*((.06+.14*Math.sin(time*.36))*smooth(0,1,a)+Math.cos(a*1.4+p.phase)*(.065+.12*t));
+     p.x+=dt*(windDirection.value.x*(.09+.42*wind.value*gust)*smooth(0,1,a)+Math.sin(a*1.7+p.phase)*(.055+.095*t));
+     p.z+=dt*(windDirection.value.y*(.09+.42*wind.value*gust)*smooth(0,1,a)+Math.cos(a*1.4+p.phase)*(.065+.12*t));
      p.y+=dt*p.lift*(.86+.14*Math.sin(a*1.7+p.phase));
      const radius=p.base+a*p.scale*(.84+.19*wind.value);
      const opacity=p.opacity*smooth(0,.25,a)*(1-smooth(.13,1,t))*(1+.24*rainStrength.value);

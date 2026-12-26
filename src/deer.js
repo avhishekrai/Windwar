@@ -125,6 +125,7 @@ export function createDeer(bank, a, scene) {
         pose.position.y = .04 * Math.sin(Math.PI * ease(rig.age, 0, .5));
       }
     }
+    if(a.hp&&a.fireRoll)root.rotateZ(a.fireRoll);
     root.updateMatrixWorld(true);
     center.makeTranslation(chest.getWorldPosition(new V()).lerp(hips.getWorldPosition(new V()), .35));
     for (const shaft of rig.shafts) shaft.part.refresh();

@@ -309,7 +309,7 @@ export function rowboat(world, hero) {
       if (Math.abs(steer)>.001 && clear(root.position.x, root.position.z, next)) yaw = next;
       speed = T.MathUtils.damp(
         speed,
-        thrust * (2.72 + 0.43 * Math.sin(phase)),
+        thrust * 1.15 * (2.72 + 0.43 * Math.sin(phase)),
         Math.abs(thrust)>.01 ? 1.65 : 2.9,
         dt,
       );

@@ -1,4 +1,5 @@
 ﻿import * as T from "three";
+import {windDirection} from "./weatherUniforms.js";
 import { CSM } from "three/addons/csm/CSM.js";
 import { grain, wind, wetness, clock } from "./material.js";
 import { smooth } from "./land.js";
@@ -128,7 +129,9 @@ export function atmosphere(scene, camera, renderer, q) {
         morning = 1 - smooth(0.02, 0.32, Math.abs(sun.y));
       uniforms.daylight.value = day;
       uniforms.cover.value = weather;
-      wind.value = 0.42 + weather * 1.6;
+      const t=clock.value, bearing=.32+.61*Math.sin(t*.063)+.22*Math.sin(t*.19);
+      windDirection.value.set(Math.cos(bearing),Math.sin(bearing));
+      wind.value = (0.42 + weather * 1.6)*(1+.2*Math.sin(t*.73)+.15*Math.sin(t*.23));
       wetness.value = T.MathUtils.damp(
         wetness.value,
         smooth(0.5, 0.96, weather),

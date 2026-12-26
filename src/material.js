@@ -1,8 +1,9 @@
+import {burnMap,burnOrigin,burnShader} from "./burnMap.js";
 import { applyScans } from "./terrainTextures.js";
 import {sierraUniforms,causticGLSL,causticEconomyGLSL} from "./sierraSurface.js";
 import * as T from "three";
 import { hash, mix, smooth } from "./land.js";
-import {wind,rainStrength} from "./weatherUniforms.js";
+import {wind,rainStrength,windDirection} from "./weatherUniforms.js";
 export {wind,rainStrength};
 export const clock = {value:0},player={value:new T.Vector3()},wetness={value:0};
 export function grain(normal = false) {
@@ -66,6 +67,7 @@ export function groundMaterial(far = false,q=1) {
     new T.MeshStandardMaterial({ roughness: 0.92, side: T.DoubleSide }),
     far ? "distant" : "land",
     (s) => {
+      Object.assign(s.uniforms,{burnMap,burnOrigin});
       s.uniforms.grit = { value: maps };
       if(!far)Object.assign(s.uniforms,sierraUniforms);
       s.vertexShader =
@@ -75,7 +77,9 @@ export function groundMaterial(far = false,q=1) {
           "#include <begin_vertex>\ncover=biome;loc=position;axis=normalize(normal);",
         );
       s.fragmentShader =
-        `varying vec4 cover; varying vec3 loc,axis;
+        `
+${burnShader}
+varying vec4 cover; varying vec3 loc,axis;
 uniform sampler2D grit;uniform vec3 hiker;uniform float elapsed,rainfall;
 ${far?"":"uniform sampler2D sierraSlope; uniform float sierraForce,sierraDay; uniform vec3 sierraSun;\n"+(q>=2?causticGLSL:causticEconomyGLSL)}
 vec4 tri(vec3 p){
@@ -105,6 +109,8 @@ albedo=mix(albedo,vec3(.98,1.,1.),smoothstep(.24,.76,cover.w+fleck*.45));
 float puddle=rainfall*smoothstep(.88,1.,axis.y)*(1.-smoothstep(.28,.53,grain.r));
 float cloud=texture2D(grit,loc.xz*.0014+elapsed*.0006).r;
 diffuseColor.rgb=albedo*clamp(.96+fleck*1.24,.35,1.65)*(.66+cloud*.73)*(1.-rainfall*.24);
+float soot=smoothstep(.06,.9,scorchAt(loc.xz)+fleck*.12);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.018,.014)*(.52+grain.r),soot);
 vec3 contact=loc-hiker;diffuseColor.rgb*=1.-.52*exp(-dot(contact,contact)*7.);if(loc.y<0.) {
  float waterDepth=-loc.y;
  diffuseColor.rgb*=mix(vec3(.82,.91,.88),vec3(.39,.73,.77),smoothstep(.15,4.8,waterDepth));
@@ -124,19 +130,46 @@ vec3 contact=loc-hiker;diffuseColor.rgb*=1.-.52*exp(-dot(contact,contact)*7.);if
     },
   );
 }
-export function sway(mat, grass = false) {
-  return patch(mat, grass ? "meadow" : "canopy", (s) => {
-    s.vertexShader =
-      "uniform float elapsed,breeze;uniform vec3 hiker;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-vec3 base=instanceMatrix[3].xyz;
-float wave=sin(dot(base.xz,vec2(.56,.39))+elapsed*2.4)+.5*sin(base.z*2.+elapsed*3.);
-float amount=max(position.y,0.);
-transformed.x+=amount*wave*breeze*${grass ? ".076" : ".009"};
-${grass ? "vec2 away=base.xz-hiker.xz;transformed.xz+=amount*away*max(0.,1.-length(away))*.73;" : ""}
-`,
-      );
+// Wind runs in world XZ. Project the final displacement back through the
+// rotated, non-uniform instance axes so adjacent trees share a gust.
+export function sway(mat, grass = false, wood = false, depth = false) {
+  const key=(depth?"depth-":"")+(grass?"meadow":wood?"branch":"canopy");
+  if(!depth&&!grass){
+    mat.userData.windDepth=sway(new T.MeshDepthMaterial({
+      depthPacking:T.RGBADepthPacking,map:mat.alphaTest?mat.map:null,alphaTest:mat.alphaTest,side:mat.side
+    }),false,wood,true);
+  }
+  return patch(mat,key,(s)=>{
+    s.uniforms.airflow=windDirection;
+    if(!depth){
+      Object.assign(s.uniforms,{burnMap,burnOrigin});
+      s.vertexShader=burnShader+"varying float ash;\n"+s.vertexShader.replace("#include <begin_vertex>",
+        "#include <begin_vertex>\nash=scorchAt(instanceMatrix[3].xz);"+(grass?"transformed.y*=1.-.91*ash;":""));
+      s.fragmentShader="varying float ash;\n"+s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.015,.011),smoothstep(.07,.83,ash));");
+    }
+    s.vertexShader="uniform vec2 airflow; uniform float elapsed,breeze;uniform vec3 hiker;\n"+
+      s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+#ifdef USE_INSTANCING
+vec3 anchor=instanceMatrix[3].xyz;
+vec3 rel=mat3(instanceMatrix)*position;
+vec2 atXZ=anchor.xz+rel.xz;
+float high=max(0.,rel.y);
+float phase=dot(anchor.xz,vec2(.46,.17))-elapsed*1.87;
+float gust=.74+.34*sin(phase)+.19*sin(phase*1.63+anchor.z*.19);
+vec2 bend;
+${grass?`
+vec2 away=anchor.xz-hiker.xz;
+bend=high*(airflow*breeze*(gust*.19+.066*sin(phase*3.2))+away*max(0.,1.-length(away))*.73);
+`:`
+float flex=smoothstep(0.,7.,high);
+float crown=high*flex*.031*gust;
+float branch=length(rel.xz)*smoothstep(.25,3.,high)*(.033+.024*sin(dot(atXZ,vec2(1.36,.86))-elapsed*3.4));
+float flutter=${wood?"0.":".043*sin(dot(atXZ,vec2(5.7,3.3))+rel.y*4.3-elapsed*8.7)*smoothstep(.2,2.,high)"};
+bend=breeze*airflow*(crown+branch+flutter);
+`}
+vec2 bx=instanceMatrix[0].xz,bz=instanceMatrix[2].xz;
+transformed.xz+=vec2(dot(bend,bx),dot(bend,bz))/max(vec2(.000001),vec2(dot(bx,bx),dot(bz,bz)));
+#endif
+`);
   });
 }

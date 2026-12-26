@@ -26,9 +26,6 @@ export function controls(hero, camera, world, canvas, ui) {
     swim = false,
     lookYaw = 0, lookPitch = 0, lookAz = 0, lookEl = 0, wasFree = false;
   hero.root.rotation.y = Math.PI;
-  const lamp = new T.SpotLight(0xffedc5, 0, 88, 0.47, 0.68, 1.6);
-  camera.add(lamp, lamp.target);
-  lamp.target.position.z = -14;
   const freeLook = () => !first && !ui.recovery && !ui.photo && !ui.paused && !ui.cinematic &&
     (keys.has("AltLeft") || keys.has("AltRight"));
   function clearLook() {
@@ -84,7 +81,6 @@ export function controls(hero, camera, world, canvas, ui) {
     keys.add(e.code);
     if (e.code === "Space") jump = true;
     if (e.code === "KeyV") { first = !first; clearLook(); }
-    if (e.code === "KeyF") lamp.intensity = lamp.intensity ? 0 : 54;
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
@@ -385,8 +381,6 @@ export function controls(hero, camera, world, canvas, ui) {
           new T.Vector3(Math.cos(cameraAz), 0, -Math.sin(cameraAz)),
           shoulderAt(dist),
         );
-      lamp.position.set(0.13, -0.14, pov ? -0.25 : -dist - 0.37);
-      lamp.target.position.y = -1.7;
       camera.rotation.set(-Math.asin(offset.y), cameraAz, 0, "YXZ");
       hero.root.visible = !pov && dist > 0.69;
       camera.fov = T.MathUtils.damp(

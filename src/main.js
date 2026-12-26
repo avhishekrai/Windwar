@@ -87,6 +87,7 @@ const render = pipeline(renderer, scene, camera, q, sky.sun, atmosphereState);
 let warming = true;
 function warmTerrain(){ if(!warming)return; world.update(0,0); requestAnimationFrame(warmTerrain); }
 requestAnimationFrame(warmTerrain);
+import {loadOldTown} from "./oldTown.js";
 const [hero, bearBank, wolfBank, deerBank, boarBank] = await Promise.all([
   loadHero(),
   loadBear(),
@@ -95,6 +96,7 @@ const [hero, bearBank, wolfBank, deerBank, boarBank] = await Promise.all([
   loadBoar(),
   texturesReady,
   loadRealisticTrees(),
+  loadOldTown(world),
 ]);
 warming = false;
 world.treeX=undefined;
@@ -189,6 +191,15 @@ $("pause").oncancel = (e) => {
 $("resume").onclick = () => pause(false);
 $("home").onclick = () => {
   controller.reset();
+  pause(false);
+};
+import {district,oldTown} from "./district.js";
+$("visitOldTown").onclick=()=>{
+ controller.reset(oldTown.x-19,oldTown.z+32);
+ pause(false);
+};
+$("visitCity").onclick = () => {
+  controller.reset(district.x,district.z+62);
   pause(false);
 };
 $("visitBoat").onclick = () => {

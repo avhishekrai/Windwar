@@ -29,6 +29,7 @@ export async function loadRealisticTrees(){
   // GLTFLoader shares the leaf material across the variants. Patch it once.
   const leafMaterials=new Set(models.map(m=>m.foliage));
   for(const m of leafMaterials)sway(m);
+  for(const m of new Set(models.map(v=>v.wood)))sway(m,false,true);
   imported=models;
   return imported;
 }

@@ -21,7 +21,7 @@ const offset = (a, t, d) => ({
 function open(world, a, x, z, extra = 0) {
   const { h, slope } = world.sample(x, z);
   return (
-    h > waterLevel(x, z) + 0.15 &&
+    h > waterLevel(x, z) + (a.wading ? -Math.max(.32,.31*a.scale+.23) : .15) &&
     h < 307 &&
     slope < 0.78 &&
     !world.blocked(
@@ -98,7 +98,7 @@ export function steer(world, a, others, goal, speed, dt) {
     if (a.planIn <= 0 && !a.route?.length) {
       a.planIn = 0.23;
       a.course = goal;
-      if (!line(world, a, offset(a, goal, Math.max(1.25, speed * 0.42)))) {
+      if (!line(world, a, offset(a, goal, a.wading ? .28 : Math.max(1.25, speed * 0.42)))) {
         a.route = detour(world, a, goal);
         if (!a.route.length) {
           for (const turn of [1, -1, 1.65, -1.65, 2.25, -2.25, Math.PI]) {

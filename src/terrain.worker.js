@@ -1,4 +1,5 @@
-﻿import {
+﻿import {cityLot} from "./district.js";
+import {
   height,
   tile,
   surface,
@@ -101,7 +102,7 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
           get(k + stride) * (1 - f);
     const slope = Math.hypot(norm[k * 3], norm[k * 3 + 2]);
     if (
-      h < 1 ||
+      cityLot(x,z) || h < 1 ||
       h > 415 ||
       Math.hypot(x, z) < 9 ||
       Math.abs(x - trail(z)) < 2.2 ||

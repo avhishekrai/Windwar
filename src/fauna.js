@@ -5,6 +5,8 @@ import { createBoar } from "./boar.js";
 import { predator } from "./predators.js";
 import { hunt, coordinate } from "./hunt.js";
 import {initializeNeeds,createFamily,tickFamily,childPosition} from "./ecosystem.js";
+import {animalExposure,animalFireVisuals} from "./animalFire.js";
+import {fleeFire} from "./fireDanger.js";
 import { steer, decide, species } from "./wildlifeAI.js";
 import { woodland } from "./woodland.js";
 import { stagMaterial, stagUV, rack } from "./stag.js";
@@ -548,6 +550,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
       }
     animals = [...groups.values()].flat();
   }
+  const showFire=animalFireVisuals(scene);
   const player = { scale: 1 };
   function update(p, dt, state, quiet, day, combat) {
     Object.assign(player, {
@@ -640,7 +643,14 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
         }
         const hunter = a.kind >= 5,
           bear = a.kind === 6;
-        const { goal, speed } = a.restoreDead?{goal:a.yaw,speed:0}:hunter
+        let escape;
+        if(!a.restoreDead){
+          const flight=fleeFire(world,a,dt);
+          const burning=(a.burn||world.fireSources?.length)&&animalExposure(world,a,dt);
+          if(!a.hp)continue;
+          escape=burning||flight;
+        }
+        const { goal, speed } = a.restoreDead?{goal:a.yaw,speed:0}:escape?escape:hunter
           ? hunt(a, herd, player, world, dt,day)
           : decide(a, herd, animals, p, alert, day, dt, world);
         if(!a.hp)continue;
@@ -729,7 +739,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
           "YXZ",
         );
         root.rotateX(
-          -a.bank * 0.46 + current.side * (0.15 * flinch + 0.075 * stagger),
+          (a.fireRoll||0) -a.bank * 0.46 + current.side * (0.15 * flinch + 0.075 * stagger),
         );
         root.scale.setScalar(s);
         root.updateMatrix();
@@ -871,6 +881,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
         followShafts(current, dt);
       }
     }
+    showFire(animals,dt);
     if (combat) combat.threat = player.threat;
     for (const m of meshes) {
       m.visible = m.count > 0;

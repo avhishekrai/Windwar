@@ -1,5 +1,6 @@
 import * as T from "three";
 import {waterLevel, smooth} from "./land.js";
+import {windDirection} from "./weatherUniforms.js";
 import {clock, wind, rainStrength} from "./material.js";
 import {updateSoak} from "./wetClothing.js";
 const mod=(n,m)=>((n%m)+m)%m;
@@ -73,7 +74,7 @@ export function precipitation(world,hero,q) {
   wet.height=T.MathUtils.damp(wet.height,targetHeight,targetHeight>wet.height?4:.065,dt);
   hero.visual?.setWetness(wet.body,wet.bottom,wet.height,t);
   const count=Math.floor(n*intensity), gust=.45+Math.sin(t*.73)*.20+Math.sin(t*.23)*.34;
-  const drift=1.2+wind.value*(1.15+gust), sideways=.28+Math.sin(t*.31)*.65;
+  const speedXZ=1.2+wind.value*(1.15+gust),drift=speedXZ*windDirection.value.x, sideways=speedXZ*windDirection.value.y;
   driftX+=drift*dt;driftZ+=sideways*dt;
   let k=0;
   // Spatially anchored to the world: moving the player does not drag the rain with them.

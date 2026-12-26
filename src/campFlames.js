@@ -1,11 +1,11 @@
 
 import * as T from "three";
-import {wind,rainStrength} from "./weatherUniforms.js";
+import {wind,windDirection,rainStrength} from "./weatherUniforms.js";
 const COUNT=8,SPARKS=24;
 const vertex = `
  attribute vec3 flameCenter;
  attribute vec3 flameShape;
- uniform float fireTime,air;
+ uniform float fireTime,air;uniform vec2 airflow;
  varying vec2 uvFlame;varying float seed;
  #include <fog_pars_vertex>
  void main(){
@@ -14,8 +14,8 @@ const vertex = `
  vec3 right=normalize(vec3(delta.z+.0001,0.,-delta.x));
  float t=fireTime;
  float flicker=.90+.11*sin(t*6.4+flameShape.z)+.065*sin(t*13.2+flameShape.z*1.3);
- vec3 p=center+right*(position.x*flameShape.x)
- +vec3(air*.085*position.y*position.y,position.y*flameShape.y*flicker,0.);
+ vec3 p=center+length(modelMatrix[0].xyz)*(right*(position.x*flameShape.x)
+ +vec3(airflow.x,0.,airflow.y)*air*.085*position.y*position.y+vec3(0.,position.y*flameShape.y*flicker,0.));
  uvFlame=vec2(position.x+.5,position.y);seed=flameShape.z;
  vec4 mvPosition=viewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*mvPosition;
@@ -67,6 +67,7 @@ export function makeFlames(root){
  g.instanceCount=COUNT;g.boundingSphere=new T.Sphere(new T.Vector3(0,.4,0),1.5);
  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,fog:true,toneMapped:true,
  uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{fireTime:{value:0},air:{value:0},level:{value:1}}]),vertexShader:vertex,fragmentShader:fragment});
+ material.uniforms.airflow=windDirection;
  const flames=new T.Mesh(g,material);flames.name="Animated turbulent flames";flames.renderOrder=1;root.add(flames);
  const sg=new T.BufferGeometry(),positions=new Float32Array(SPARKS*3),sizes=new Float32Array(SPARKS);
  sg.setAttribute("position",new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));sg.setAttribute("strength",new T.BufferAttribute(sizes,1).setUsage(T.DynamicDrawUsage));
@@ -83,9 +84,9 @@ export function makeFlames(root){
   if(!lit)return;
   for(let i=0;i<SPARKS;i++){
     const h=(t*(.34+(i%5)*.065)+i*.381966)%1,a=i*2.39996;
-    positions[i*3]=Math.cos(a)*(.13+h*.38)+h*h*wind.value*.33;
+    positions[i*3]=Math.cos(a)*(.13+h*.38)+h*h*wind.value*.33*windDirection.value.x;
     positions[i*3+1]=.29+h*(1.3+(i%4)*.2);
-    positions[i*3+2]=Math.sin(a)*(.13+h*.29)+Math.sin(t*1.2+i)*h*.13;
+    positions[i*3+2]=Math.sin(a)*(.13+h*.29)+h*h*wind.value*.33*windDirection.value.y+Math.sin(t*1.2+i)*h*.13;
     sizes[i]=Math.sin(h*Math.PI)*(.38+(i%5)*.10)*(1-h*.36);
   }
   sg.attributes.position.needsUpdate=true;sg.attributes.strength.needsUpdate=true;

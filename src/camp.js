@@ -1,3 +1,7 @@
+import {collectFires,playerFire} from "./fireDanger.js";
+import {makeTorch,craftTorch,torchCost} from "./torch.js";
+import {contents,takeSupplies} from "./interiors.js";
+import {oldLot} from "./district.js";
 import { species } from "./wildlifeAI.js";
 import { recovery } from "./recovery.js";
 import * as T from "three";
@@ -270,7 +274,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
     const now = Date.now();
     function visit(id, x, z) {
       const d = Math.hypot(x - p.x, z - p.z);
-      if (d > 28 || store.used[id] > now) return;
+      if (oldLot(x,z) || d > 28 || store.used[id] > now) return;
       const { h, slope } = world.sample(x, z);
       if (
         h < waterLevel(x, z) + 0.25 ||
@@ -302,7 +306,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
       if (d < 3.6 && (!near || d < near.d)) near = { id, d, type:"wood" };
     }
     function stonePile(id,x,z){
- const d=Math.hypot(x-p.x,z-p.z);if(d>28||store.used[id]>now||stones.count+3>192)return;
+ const d=Math.hypot(x-p.x,z-p.z);if(oldLot(x,z)||d>28||store.used[id]>now||stones.count+3>192)return;
  const {h,slope}=world.sample(x,z);if(h<waterLevel(x,z)+.25||slope>.7||world.blocked(x,h+.15,z,.3,.4)||world.campFloor(x,z,h)>h)return;
  const rand=random(Math.floor((x-z)*78917));for(let i=0;i<3;i++){log.position.set(x+(i-1)*.18,h+.105,z+(rand()-.5)*.28);log.rotation.set(rand(),rand()*6,rand());log.scale.set(1.1,.72,1);log.updateMatrix();stones.setMatrixAt(stones.count++,log.matrix);}
  if(d<3.6&&(!near||d<near.d))near={id,d,type:"stone"};
@@ -324,6 +328,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
   }
   const bow = archery(world, hero, camera, canvas, ui, store, save, say, fauna);
   const loot = recovery(hero, ui, world, store, bow, save, say);
+  const torch=makeTorch(scene,hero,camera,ui,wood,()=>store.torch,world,()=>{store.torch=false;save();say("Torch thrown");});
 let hearth=store.fire?makeFire(scene,store.fire):null,cooking=0,fireClock=0,fuelSave=0;
 world.campClear=(x,z)=>!!store.fire&&Math.hypot(x-store.fire.x,z-store.fire.z)<.98;
 if(store.fire)world.gx=Infinity;
@@ -397,6 +402,17 @@ function eatMeal(){
         return say("Approach a fallen animal to recover arrows");
     }
     switch (e.code) {
+      case "KeyF": {
+        if(torch.throwing)return;
+        const owned=!!store.torch;
+        if(!craftTorch(store))return say("Torch needs "+torchCost+" wood · G gathers branches");
+        if(!owned)save();
+        cancel();
+        bow.toggle(false);
+        torch.toggle();
+        say(!owned?"Torch crafted · −"+torchCost+" wood":torch.throwing?"Throwing torch…":"Lighting torch…");
+        break;
+      }
       case "KeyB":
         bow.toggle(false);
         build();
@@ -405,6 +421,14 @@ function eatMeal(){
       case "KeyK": beginCooking();break;
       case "KeyN": eatMeal();break;
       case "KeyG": {
+        const shop=world.shopAt?.(p,store);
+        if(shop){
+          if(!shop.available)return say("Already searched");
+          if(!shop.near)return say("Move closer to the gold supply case");
+          const items=takeSupplies(shop.room,store,Date.now());
+          if(items){save();world.shopAt(p,store);say("Collected · "+items);}
+          return;
+        }
         if (!near) return say("Look for fallen branches or gray stone piles");
         store.used[near.id] = Date.now() + 90000;
         const kind=near.type;near=null;
@@ -463,6 +487,7 @@ function eatMeal(){
     },
   };
   ui.combat = combat;
+  const burns=playerFire(scene,hero);
   const spine = hero.boneByName.spine_03,
     restore = ui.restorePose;
   let unhurt;
@@ -484,6 +509,7 @@ function eatMeal(){
       bow.toggle(false);
       cancel();
     }
+    const sources=collectFires(world,store.fuel>0?store.fire:null);
     fauna.update(
       p,
       dt,
@@ -492,8 +518,12 @@ function eatMeal(){
       day,
       combat,
     );
+    const warning=burns.update(p,state,ui.cinematic?0:dt,sources,ui.boat.aboard,combat,say);
+    if(warning)combat.threat=warning;
     if (!combat.health) {
+      burns.reset();
       bow.toggle(false);
+      torch.stow();
       controller.reset();
       combat.health = 100;
       combat.immune = 6;
@@ -526,6 +556,7 @@ function eatMeal(){
     bow.update(dt, grounded && !planning && !ui.boat.aboard);
     loot.update(dt, grounded);
     updateFire(dt);
+    torch.update(dt,state,planning||cooking>0);
     const body = grounded && fauna.fallen(p);
     gatherSites();
     timeout -= dt;
@@ -546,7 +577,7 @@ function eatMeal(){
       (store.cooked ? "  |  "+store.cooked+" cooked" : "") +
       (store.hides ? "   ·   " + store.hides + " hide" : "");
     $("equipment").textContent =
-      bows[store.bow - 1] +
+      bows[store.bow - 1] + (store.torch ? (" · "+torch.status) : "") +
       (home
         ? "   /   " +
           houses[store.level - 1] +
@@ -564,7 +595,7 @@ function eatMeal(){
         ? "B confirm   ·   X cancel"
         : "Right-click to equip   ·   B " +
           (home ? "upgrade base" : "build") +
-          "   |   C arrows   |   U bow\nT fire   |   K cook   |   N eat";
+          "   |   C arrows   |   U bow\nT fire   |   K cook   |   N eat   |   F " + (store.torch?(torch.active?"throw torch":"light torch"):"craft torch ("+torchCost+" wood)");
     if (ui.recovery)
       $("actions").textContent = ui.recovery.done ? "" : "X   Cancel";
     const bodyHint =
@@ -578,6 +609,8 @@ function eatMeal(){
             .filter(Boolean)
             .join("   ·   ")
         : "";
+    const shop=world.shopAt?.(p,store);
+    const shopHint=shop && (shop.room.name+"  ·  "+(!shop.available?"Already searched":shop.near?"G Take "+contents(shop.room,store):"Search the gold case"));
     const fireHint=nearFire()?(cooking>0?"Cooking... "+Math.ceil(cooking)+"s":store.fuel>0?"K Cook meat | T Add fuel | N Eat ("+Math.ceil(store.fuel)+"s fire)":"T Relight fire"):"";
     const hint =
       ui.recovery && !ui.recovery.done
@@ -596,7 +629,7 @@ function eatMeal(){
               : "Move to clear, flatter ground"
             : body
               ? species[body.kind] + "   ·   " + bodyHint
-              : fireHint && !ui.aim ? fireHint : near && !ui.aim ? (near.type==="stone"?"G Gather stone | +3 stone":"G Gather branches | +4 wood") : home && !hearth && home.position.distanceTo(p)<10 ? "T Build campfire | 3 wood + 3 stone" : "";
+              : shopHint || (fireHint && !ui.aim ? fireHint : near && !ui.aim ? (near.type==="stone"?"G Gather stone | +3 stone":"G Gather branches | +4 wood") : home && !hearth && home.position.distanceTo(p)<10 ? "T Build campfire | 3 wood + 3 stone" : "");
     if (hint && !ui.boat.aboard) $("prompt").textContent = hint;
   };
 }

@@ -1,4 +1,5 @@
-﻿export const seed = 47391,
+﻿import {district,oldTown} from "./district.js";
+export const seed = 47391,
   tile = 160;
 export const mix = (a, b, t) => a + (b - a) * t;
 export function smooth(a, b, x) {
@@ -110,9 +111,16 @@ export function height(x, z) {
   h = mix(-9 + tarn * 0.11, h, smooth(45, 113, tarn));
   const coast = smooth(3550, 4380, Math.hypot(x, z) + noise(x, z, 490) * 480);
   h = mix(h, -28 + noise(x, z, 249) * 74 + noise(x, z, 70) * 9, coast);
-  return (
-    h + (noise(x, z, 9) * 0.88 + noise(x, z, 3) * 0.29) * (0.6 + outer * 5)
-  );
+  // Keep the lake bed below the approach, then grade the beach into town.
+  const dx=Math.abs(x-district.x), dz=z-district.z;
+  const grade=smooth(95,59,dx)*smooth(-105,-59,dz)*smooth(101,82,dz);
+  const quay=district.y-7*smooth(59,84,dz);
+  const west=smooth(-129,-88,x-oldTown.x)*smooth(99,60,x-oldTown.x)
+    *smooth(-154,-114,z-oldTown.z)*smooth(103,86,z-oldTown.z);
+  const landing=oldTown.y-7*smooth(65,89,z-oldTown.z);
+  return mix(mix(
+    h + (noise(x, z, 9) * 0.88 + noise(x, z, 3) * 0.29) * (0.6 + outer * 5), quay, grade
+  ),landing,west);
 }
 export function climate(x, z, h) {
   return [

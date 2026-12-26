@@ -2,14 +2,22 @@
 
 A local WebGL 2 exploration game. The Vite entry is index.html. The long original HTML filename now contains the self-contained production export. This repository contains the complete playable build, Vite source, optimized game assets and tests. No browser profiles, save games, recovery folders or private raw authoring uploads are published.
 
-## Current build (December 26, 2026)
+## Current build
 - Play offline: download `peak_survival_3d_mountain_climbing_survival_game.html` and open it in a WebGL 2 browser.
 - Windows Chrome / RTX: run `PLAY_ULTRA_RTX.cmd` from the same folder. The dedicated browser profile and saves stay local.
-- Development: `npm ci`, `npm run dev`, `npm test`, and `npm run package` (Node 24 recommended; 29 regression suites).
+- Development: `npm ci`, `npm run dev`, `npm test`, and `npm run package` (Node 24 recommended; 32 regression suites).
 - Main supplied T-pose character with corrected finger proportions, original hair/face, breathing and expressions, exact retargeted Jumping Up animation, walking/rowing and bow interactions.
 - Twelve survival missions, camp construction and upgrades, hunting/cooking, natural wildlife families and pack behavior, rain and wet clothing, natural animal calls, realistic fire/smoke, dynamic lake water and native-resolution Ultra graphics.
 - All runtime assets are included. The optimized tree GLB replaces the 124 MB authoring GLB; the raw original FBX files, duplicate source models and local backups remain on the owner's computer. Conversion scripts and original-source hash reports are provided; raw source files can be placed in the project locally for optional re-import and provenance validation.
 - Asset licenses: this is a noncommercial game because the deer and boar assets are CC BY-NC 4.0. Bear model by WildMesh 3D, [Realistic Animated Bear 3D Model](https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); model integrated with game animation. Optimized trees by Nicholas-3D, [More Realistic Trees Free!](https://sketchfab.com/3d-models/more-realistic-trees-free-b5b506fc4f5d4af9b546283bdf0c6a15), CC BY 4.0, geometry/materials simplified. See `public/wildlife-audio/LICENSES.txt` and `src/sierra/LICENSE`, and additional in-game credits. User-supplied assets and third-party assets retain their respective rights; this repo does not grant blanket rights to redistribute them separately.
+
+## Greyhaven and the Old Quarter
+
+Cross Alder Lake or use the pause menu to visit either district. Press G near gold cases inside the Old Quarter shops to collect supplies. The street model is [Abandoned City Street for Games](https://sketchfab.com/3d-models/abandoned-city-street-for-games-0232bce6a27d477c947b6ef4e985fff2) by dasy444, Sketchfab Standard. The game uses a compressed runtime copy with doors and interiors added during loading.
+
+Press F to craft a torch for two wood and F again to throw it. Wind carries fire through vegetation and rain puts it out. Enter water to extinguish burning clothing. Wildlife flees and seeks nearby water when burning.
+
+The build uses old-quarter.glb and src/torchMotion.js. To regenerate them locally from the supplied originals, run node optimize-city.mjs with FFmpeg on PATH and node prepare-torch.mjs.
 
 ## The Alder Expedition
 

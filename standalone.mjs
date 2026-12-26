@@ -44,6 +44,13 @@ function modelURI(raw) {
   }
   return "data:model/gltf-binary;base64," + raw.toString("base64");
 }
+const streetName="old-quarter.glb";
+const streetPath=readdirSync("dist/assets").find(n=>n.startsWith("old-quarter-")&&n.endsWith(".glb"));
+assert.ok(streetPath);
+const street=readFileSync("dist/assets/"+streetPath);
+assert.ok(street.equals(readFileSync(streetName)));
+assert.ok(source.includes("/assets/"+streetPath));
+source=source.replaceAll("/assets/"+streetPath,()=>modelURI(street));
 const bear = readFileSync("dist/bear.glb");
 assert.ok(bear.equals(readFileSync("public/bear.glb")));
 assert.ok(source.includes("/bear.glb"));
