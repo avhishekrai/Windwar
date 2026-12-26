@@ -1,0 +1,17 @@
+* text=auto
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.css text eol=lf
+*.cmd text eol=crlf
+# Preserve binary assets and exact playable package bytes.
+*.bin binary
+*.glb binary
+*.fbx binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.ogg binary
+*.flac binary
+peak_survival_3d_mountain_climbing_survival_game.html -text -diff

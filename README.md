@@ -1,0 +1,95 @@
+# Windward — The Alder Range
+
+A local WebGL 2 exploration game. The Vite entry is index.html. The long original HTML filename now contains the self-contained production export. This repository contains the complete playable build, Vite source, optimized game assets and tests. No browser profiles, save games, recovery folders or private raw authoring uploads are published.
+
+## Current build (December 26, 2026)
+- Play offline: download `peak_survival_3d_mountain_climbing_survival_game.html` and open it in a WebGL 2 browser.
+- Windows Chrome / RTX: run `PLAY_ULTRA_RTX.cmd` from the same folder. The dedicated browser profile and saves stay local.
+- Development: `npm ci`, `npm run dev`, `npm test`, and `npm run package` (Node 24 recommended; 29 regression suites).
+- Main supplied T-pose character with corrected finger proportions, original hair/face, breathing and expressions, exact retargeted Jumping Up animation, walking/rowing and bow interactions.
+- Twelve survival missions, camp construction and upgrades, hunting/cooking, natural wildlife families and pack behavior, rain and wet clothing, natural animal calls, realistic fire/smoke, dynamic lake water and native-resolution Ultra graphics.
+- All runtime assets are included. The optimized tree GLB replaces the 124 MB authoring GLB; the raw original FBX files, duplicate source models and local backups remain on the owner's computer. Conversion scripts and original-source hash reports are provided; raw source files can be placed in the project locally for optional re-import and provenance validation.
+- Asset licenses: this is a noncommercial game because the deer and boar assets are CC BY-NC 4.0. Bear model by WildMesh 3D, [Realistic Animated Bear 3D Model](https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); model integrated with game animation. Optimized trees by Nicholas-3D, [More Realistic Trees Free!](https://sketchfab.com/3d-models/more-realistic-trees-free-b5b506fc4f5d4af9b546283bdf0c6a15), CC BY 4.0, geometry/materials simplified. See `public/wildlife-audio/LICENSES.txt` and `src/sierra/LICENSE`, and additional in-game credits. User-supplied assets and third-party assets retain their respective rights; this repo does not grant blanket rights to redistribute them separately.
+
+## The Alder Expedition
+
+Twelve campaign chapters lead from gathering wood, establishing shelter and hunting to discovering Watch Gate, rowing Alder Lake, reaching Whiteveil Falls and upgrading a cabin. Mission progress saves independently of existing inventory. A HUD shows active objectives, direction and distance; J opens the expedition journal. Cinematic camera sweeps introduce the adventure and celebrate landmarks and milestones. Enter or Esc skips. The existing character rig uses color-corrected PBR textures, rugged trail clothing treatments and unarmed head-glance animations.
+
+## Wolves and bears
+
+Gray wolves now use the supplied skinned model in `public/wolf-game-animated.glb`, with its built-in idle, walk and run animations and procedural bite, hit and collapse accents. Pack AI remains unchanged.
+
+Brown bears use the supplied animated model in `public/bear.glb`. Its original skeleton, color maps and normal maps are embedded in the offline export. The AI selects idle, feeding, walking, trotting, running, warning, swipe, hit and death animations. Movement clips play in place at the navigation speed. Each arrow stays attached to the surface it hit.
+
+Look northwest of Sunrise Ridge for a pack of three gray wolves and southeast for a solitary brown bear. Other groups appear across the lower slopes. Wolves share sightings, flank prey and take turns lunging. Bears forage and warn before charging. Wounding a predator can provoke pursuit. Move sideways during the windup or break line of sight behind a solid obstacle.
+
+A bite costs 19 health and a bear swipe costs 36. Health returns at five points per second once you are out of danger and nine seconds have passed since the last hit. A knockout returns you to Sunrise Ridge with your inventory intact. The six metres around the starting point are protected. Swimming and boarding the boat also break pursuit.
+
+## Wildlife and camp
+
+Wild boars now use the supplied textured model in public/boar.glb, with breathing, rooting idle and fast-walk animations, and procedural hit/collapse accents. Original model by WildMesh 3D: BOAR - Realistic 3D Model (DEMO FREE), https://sketchfab.com/3d-models/boar-realistic-3d-model-demo-free-a432fd38a899498e9a2abcc4d3027d87, CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/). Integration modified for the noncommercial game.
+
+Stags and deer use the supplied animated realistic 3D deer model in `public/deer.glb` (idle and fast walk clips, with faster playback for fleeing, grazing and collapse accents). The female variant hides antlers. Original asset: DEER - Realistic 3D Model (DEMO FREE), by WildMesh 3D, https://sketchfab.com/3d-models/deer-realistic-3d-model-demo-free-3997d669818c4e0d8c8bcafb0a1ae2ee ; licensed CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/ . Integration and procedural animation changes for this noncommercial game.
+
+Look for rabbits near the brush northeast of Sunrise Ridge and wild boars southwest of the starting point. Foxes stalk rabbits, track their last visible position, then chase and pounce. After a catch they feed and rest. Rabbits hop away from danger, boars root in the soil, and deer regroup after a scare. Each animal selects its own actions and plans short paths around solid obstacles. Wildlife is simulated within 65 metres of the player.
+
+The animated deer use the supplied portrait in `public/spotted-stag.png` as a texture. The stag has curved 3D antlers and the smaller deer share its spotted coat.
+
+Watch for deer and red foxes near Sunrise Ridge and across the lower slopes. Sprinting alerts animals earlier. Crouch with Ctrl to approach quietly. A full draw with the starter bow can bring down a deer in one shot. Lighter hits make it stagger and flee. Upgrades reduce the draw needed for a one-shot kill. Stand within 2.35 m of a fallen animal. Press R for each arrow or G to harvest meat and one hide. X cancels the action. Arrows stay where they hit as animals move or fall. Fallen animals and embedded arrows remain until their area unloads.
+
+Start with an ash bow, 12 arrows and 14 wood. Press G near fallen branches to gather four wood. Branch piles replenish after 90 seconds. The bow rests on the left side of the backpack. Right-click to unsling it and aim over the shoulder, move the mouse to line up the shot, then hold the left mouse button and release to shoot. Right-click again to cancel a draw and return the bow to the pack. The ring shows draw strength. When aiming and after each shot, the character reaches into the back quiver and nocks an arrow. Hold the left button during the reach to draw as soon as the arrow is seated. The quiver shows up to twelve arrows. The HUD includes any extras and the arrow you are holding. Use V to switch to first person if desired. C crafts six arrows for two wood. U upgrades to a hunting bow for six wood and then a recurve bow for twelve. A hide reduces the next cost by two wood.
+
+B previews one shelter on dry, clear terrain. Move or turn to adjust, then press B again to spend ten wood or X to cancel. Press B within ten metres of your home to upgrade to a cabin for twelve wood and a lodge for twenty. Esc opens Return to camp. Home, inventory, and upgrades are saved locally per browser and origin. A file opened directly and a localhost game can have separate saves.
+
+## Alder Lake
+
+Press Esc and choose Visit boat. Press E to board or leave the cedar rowboat. Hold W or S to row and A or D to steer. Look for spotted trout and striped perch around the shallows. While swimming, hold Ctrl to dive and Space to surface.
+
+## Play and build
+
+Use a current desktop browser with WebGL 2 and hardware acceleration. On Windows use npm.cmd in place of npm if PowerShell restricts scripts.
+
+- Run `npm ci` on a fresh checkout, then `npm run dev`. Use the local URL Vite prints.
+- Run `npm test` to check asset counts, height samples, worker repeatability, index validity and shared edges.
+- Run `npm run build` to rebuild dist/ and `npm run preview` to serve it. Serve dist/ at the web root.
+- Run `npm run package` to rebuild dist/ and overwrite the standalone HTML. The packager verifies the 31 original rig/texture assets against legacy-assets.json (derived from the verified original baseline) and embeds the assets, inline terrain worker, CSS and JavaScript. Both the HTTP and standalone browser entry points have been tested.
+- The production JavaScript exceeds Vite's 500 kB advisory threshold because Three.js and the worker are bundled for offline use.
+
+## Boat water movement
+
+The rowboat now produces animated hull ripples even when resting, V-shaped stern wakes while gliding, persistent world-space ripple rings from paddle contact, and small physically falling droplets. Near-player water geometry is concentrated for visible waves, with moving reflection distortion and soft foam.
+
+## Graphics rendering
+
+Terrain uses actual procedural heightfield geometry and rock vertex displacement maps. Tree crowns use recursively branched twigs and alpha-masked procedural foliage; scanned and generated textures supply ambient occlusion and normal detail. Water uses planar reflections and a dual-phase RG direction flow map. Soft cascaded PCF shadows adapt to weather; dust, rain, snow, spray and glowing dusk fireflies use particle systems. Medium/High/Ultra add depth-based ambient occlusion, low-resolution screenspace volumetric sunlight, and separable HDR bloom (requires float render targets). Low mode keeps direct rendering for performance.
+
+## Controls
+
+Hold either Alt key in third-person view and move the mouse to orbit freely without changing your travel direction. Release Alt to smoothly return to the gameplay view. You can also free-look while holding the bow; the head and upper torso glance toward the camera while the bow stays ready. Drawing and firing are temporarily disabled until the camera returns. First-person view overrides free look.
+
+Click to capture the mouse and start audio. Drag to orbit if pointer lock is unavailable. Use WASD to move, Shift to run, Ctrl to crouch or dive, Space to jump or surface, F for light, V for first person and the wheel to zoom. Escape pauses. The menu includes volume, sensitivity, graphics, weather, time, fullscreen and the optional performance display. A quality change reloads the page and resets position. The journal survives reloads in browser storage.
+
+H hides the interface. P toggles photo mode. E frames a discovered site. Orbit and zoom, then press Enter to save a PNG without the HUD. The clock stops in photo mode. Animation and camera settling can continue.
+
+## Poly Haven materials
+
+The game ships with 12 local 1K JPEG maps from four CC0 materials. The source pages are [Pine Bark](https://polyhaven.com/a/pine_bark), [Grass Ground](https://polyhaven.com/a/grass_ground), [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) and [Rock 01](https://polyhaven.com/a/rock_01). Each set supplies diffuse color, OpenGL normals and packed ambient occlusion, roughness and metallic channels. The ground shader blends scans with the generated terrain by slope, altitude and distance. Foliage and terrain geometry are still procedural.
+
+The files are in public/polyhaven/. The package script checks them against polyhaven.json, then embeds them in the standalone game. No network connection to Poly Haven is needed to play. The optional import-textures.mjs script downloads missing maps from the official API.
+
+## World and rendering
+
+- src/land.js holds seed 47391, 160 m tiles, climate, mountain ridges, channel carving and water levels. The playable square extends 5,100 m from the origin in each direction. At this scale local precision is sufficient for walking, so there is no floating-origin shift.
+- src/terrain.worker.js generates five mesh resolutions with padded erosion passes. src/world.js schedules workers, prioritizes nearby chunks, replaces LODs, samples the visible mesh triangles and disposes of streamed geometry. Adjacent resolutions use skirts. Changes in resolution can still be visible.
+- src/flora.js draws species textures on canvas and builds instanced vegetation, roots, forest litter and rocks. src/material.js modifies PBR shaders for terrain, surface detail, wetness, cloud shading and wind. src/water.js extends Three.js Water with displaced waves, reflections, depth tint, transparency, foam and a falling stream. src/sky.js and src/post.js control atmospheric lighting, shadows, exposure and depth-based ambient occlusion.
+- src/hero.js uses the original packed mesh, UVs, skeleton, skin weights, textures, material parameters and animation frames. The original code used automatic skinning flags from an older Three.js version. The new renderer detects SkinnedMesh directly. The clips use AnimationMixer crossfades. src/footing.js adjusts existing joints after animation sampling. No pose corrections are written to the source data.
+- src/control.js handles movement and camera collision. src/places.js defines 11 discoveries. src/audio.js synthesizes sound locally. src/life.js handles birds, particles, precipitation, lightning and footprints.
+- Medium is the default. Low reduces distance, shadow frequency and density. High and Ultra enable multiple shadow cascades, procedural environment lighting and an HDR composite when float render targets are supported. Ultra increases visibility, density, reflection resolution and shadow coverage. Render resolution adapts independently.
+
+## Measurement and scope
+
+Append `?benchmark` to the development URL. Stay at spawn and leave the game unpaused. The benchmark waits for the requested tiles, varies rendering costs, restores the scene and runs fixed-step movement, jump, ground, obstacle query, dive and surface checks. Temporary visibility changes are expected. The benchmark disables adaptive downscaling and updates shadows every frame. The last Medium run measured 27.5 and 29.1 FPS with all layers enabled in the test browser. A preceding run at a 1235 × 763 drawing buffer measured 27.6 and 28.7 FPS. These are short local observations. 60 FPS at 1080p and long-duration memory stability remain unverified.
+
+This is a bounded procedural world with real-time approximations. The two-step sediment and talus model is local. The waterways use carved beds, a sloping stream and shared lake/ocean level. There is no watershed solver. Rock shelters and spans use overlapping rock meshes over a height field. There are no excavated tunnel networks. Nearby trees use curved tapered trunks, individual boughs, roots and layered foliage sprays. Distant trees use lighter crossed silhouettes. The detail radius ranges from 27 to 78 metres depending on quality. Tree and rock collision uses vertical radius and height tests, with approximate contacts at steep edges and overhangs. Swimming blends custom front crawl, treading and underwater clips baked on the existing skeleton. Hold Shift to swim faster. Hand entries trigger surface ripples. Collision still approximates a capsule.
+
+Sky scattering and moving clouds are analytic and layered. Mist uses distance fog. Reflections are planar and can update less frequently than the main view. Water blends against underlying terrain without full refractive ray tracing. The HDR composite uses a compact screen-space depth filter and highlight halo. Full volumetric light transport, screen-space reflections, photo depth of field, motion blur, butterflies and falling leaf simulations are not included. Visual quality, performance, collisions across all sites and every weather transition have not been exhaustively validated.

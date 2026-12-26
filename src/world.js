@@ -1,0 +1,174 @@
+import TerrainWorker from "./terrain.worker.js?worker&inline";
+import * as T from "three";
+import { tile, height } from "./land.js";
+import { grove, meadow, remove } from "./flora.js";
+import { groundMaterial } from "./material.js";
+import { obstacleCache } from "./performance.js";
+export class World {
+  constructor(scene, q) {
+    this.scene = scene;
+    this.q = q;
+    this.mat = groundMaterial(false,q);
+    this.far = groundMaterial(true,q);
+    this.map = new Map();
+    this.queue = [];
+    this.done = [];
+    this.busy = new Set();
+    this.landmarks = [];
+    this.obstacleCache = obstacleCache();
+    this.workers = Array.from(
+      { length: Math.min(4, Math.max(2, navigator.hardwareConcurrency - 2)) },
+      () => {
+        let w = new TerrainWorker();
+        w.onmessage = (e) => {
+          this.done.push(e.data);
+          w.id = null;
+          this.pump();
+        };
+        return w;
+      },
+    );
+  }
+  pump() {
+    for (let w of this.workers)
+      if (!w.id && this.queue.length && this.done.length < 12) {
+        let item = this.queue.shift();
+        w.id = item.id;
+        this.busy.add(w.id);
+        w.postMessage(item);
+      }
+  }
+  update(x, z) {
+    const cx = Math.floor(x / tile),
+      cz = Math.floor(z / tile),
+      r = [6, 9, 10, 12][this.q];
+    if (this.center !== cx + "," + cz) {
+      this.center = cx + "," + cz;
+      this.queue = [];
+      this.wanted = new Map();
+      for (let i = cx - r; i <= cx + r; i++)
+        for (let j = cz - r; j <= cz + r; j++) {
+          let d = Math.hypot(i + 0.5 - x / tile, j + 0.5 - z / tile);
+          if (d > r + 0.7) continue;
+          let id = i + "," + j,
+            l = d < 1.52 ? 0 : d < 2.95 ? 1 : d < 4.5 ? 2 : d < 6.45 ? 3 : 4;
+          this.wanted.set(id, l);
+          if (this.map.get(id)?.l !== l && !this.busy.has(id))
+            this.queue.push({
+              id,
+              i,
+              j,
+              l,
+              priority: d + (j >= cz ? 3 : 0) + Math.abs(i - cx) * 0.36,
+            });
+        }
+      this.queue.sort((a, b) => a.priority - b.priority);
+      for (let [id, c] of this.map)
+        if (!this.wanted.has(id)) {
+          remove(c.group);
+          this.map.delete(id);
+        }
+    }
+    const installStart = performance.now();
+    for (let t = 0; t < 3 && this.done.length && (t === 0 || performance.now() - installStart < 3); t++) {
+      let data = this.done.shift(),
+        { id, l, pos, norm, layers, indices } = data;
+      this.busy.delete(id);
+      if (!this.wanted.has(id)) continue;
+      if (this.wanted.get(id) !== l)
+        this.queue.unshift({
+          i: data.i,
+          j: data.j,
+          id,
+          l: this.wanted.get(id),
+        });
+      if (this.map.has(id)) remove(this.map.get(id).group);
+      let g = new T.BufferGeometry();
+      for (let [name, array, n] of [
+        ["position", pos, 3],
+        ["normal", norm, 3],
+        ["biome", layers, 4],
+      ])
+        g.setAttribute(name, new T.BufferAttribute(array, n));
+      g.setIndex(new T.BufferAttribute(indices, 1));
+      let group = new T.Group(),
+        mesh = new T.Mesh(g, l > 1 ? this.far : this.mat);
+      mesh.receiveShadow = l === 0;
+      mesh.castShadow = l === 0 && this.q > 1;
+      group.add(mesh);
+      this.scene.add(group);
+      const { solid, init, refresh } = grove(group, data, this.q);
+      init(x, z);
+      this.map.set(id, { l, group, pos, solid, refresh });
+    }
+    this.pump();
+    if (
+      this.treeX === undefined ||
+      Math.hypot(x - this.treeX, z - this.treeZ) > 6
+    ) {
+      this.treeX = x;
+      this.treeZ = z;
+      for (let c of this.map.values()) c.refresh?.(x, z);
+    }
+    this.obstacles = this.obstacleCache(this.map, cx, cz);
+    if (
+      (!this.grass && this.map.size >= 12) ||
+      Math.hypot(x - this.gx, z - this.gz) > 8
+    ) {
+      if (this.grass) remove(this.grass);
+      this.gx = Math.round(x / 6) * 6;
+      this.gz = Math.round(z / 6) * 6;
+      this.grass = meadow(
+        this.scene,
+        this.gx,
+        this.gz,
+        (a, b) => this.sample(a, b),
+        this.q,
+        (a,b)=>this.campClear?.(a,b)??false,
+      );
+    }
+  }
+  heightAt(x, z) { return this.sample(x, z, true); }
+  sample(x, z, heightOnly = false) {
+    let i = Math.floor(x / tile),
+      j = Math.floor(z / tile),
+      c = this.map.get(i + "," + j);
+    if (!c) return heightOnly ? height(x, z) : { h: height(x, z), slope: 0 };
+    let n = 128 >> c.l,
+      a = (x / tile - i) * n,
+      b = (z / tile - j) * n,
+      k = Math.floor(b) * (n + 1) + Math.floor(a),
+      u = a % 1,
+      v = b % 1;
+    let get = (l) => c.pos[l * 3 + 1],
+      A = get(k),
+      B = get(k + 1),
+      C = get(k + n + 1),
+      D = get(k + n + 2);
+    if (heightOnly) return u + v < 1
+      ? A + (B - A) * u + (C - A) * v
+      : D + (B - D) * (1 - v) + (C - D) * (1 - u);
+    return u + v < 1
+      ? {
+          h: A + (B - A) * u + (C - A) * v,
+          slope: (Math.hypot(B - A, C - A) * n) / tile,
+        }
+      : {
+          h: D + (B - D) * (1 - v) + (C - D) * (1 - u),
+          slope: (Math.hypot(B - D, C - D) * n) / tile,
+        };
+  }
+  blocked(x, y, z, r, h) {
+    const overlaps = ([a, b, c, radius, size]) =>
+      y + h > b &&
+      y < b + size &&
+      (a - x) ** 2 + (c - z) ** 2 < (r + radius) ** 2;
+    return !!(
+      this.campBlock?.(x, y, z, r, h) ||
+      this.landmarks.some(overlaps) ||
+      this.obstacles
+        ?.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8))
+        ?.some(overlaps)
+    );
+  }
+}

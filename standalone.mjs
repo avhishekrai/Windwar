@@ -1,0 +1,124 @@
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+const file = "peak_survival_3d_mountain_climbing_survival_game.html";
+// Hash manifest derived from the verified original baseline; a fresh clone
+// can build the game without the developer's private recovery directory.
+const legacy = JSON.parse(readFileSync("legacy-assets.json","utf8"));
+assert.equal(Object.keys(legacy).length,31);
+const binaries = Object.fromEntries(Object.entries(legacy).map(([name, record]) => {
+ const data = readFileSync("public/"+name);
+ assert.equal(data.length,record.bytes,name);
+ assert.equal(createHash("sha256").update(data).digest("hex"),record.sha256,name);
+ return [name,data];
+}));
+const text = (f) => readFileSync("dist/" + f, "utf8");
+let html = text("index.html");
+const maps = JSON.parse(readFileSync("polyhaven.json", "utf8"));
+const embedded = {};
+assert.equal(Object.keys(maps).length, 12);
+for (const [name, record] of Object.entries(maps)) {
+  const image = readFileSync("dist/polyhaven/" + name);
+  assert.equal(createHash("md5").update(image).digest("hex"), record.md5, name);
+  embedded[name] = "data:image/jpeg;base64," + image.toString("base64");
+}
+html = html.replace(
+  "<head>",
+  () =>
+    '<head><script id="polyhaven-data" type="application/json">' +
+    JSON.stringify(embedded) +
+    "</script>",
+);
+assert.ok(html.includes('id="polyhaven-data"'));
+console.log("Verified and embedded 12 Poly Haven texture maps");
+const js = html.match(/<script[^>]+src="\/(.*?)"><\/script>/);
+const css = html.match(/<link[^>]+href="\/(.*?)">/);
+let source = text(js[1]);
+function modelURI(raw) {
+  const compressed = gzipSync(raw, {level:6});
+  if (compressed.length < raw.length * .95) {
+    assert.ok(gunzipSync(compressed).equals(raw));
+    return "data:application/octet-stream;base64," + compressed.toString("base64");
+  }
+  return "data:model/gltf-binary;base64," + raw.toString("base64");
+}
+const bear = readFileSync("dist/bear.glb");
+assert.ok(bear.equals(readFileSync("public/bear.glb")));
+assert.ok(source.includes("/bear.glb"));
+source = source.replaceAll(
+  "/bear.glb",
+  () => modelURI(bear),
+);
+const wolf = readFileSync("dist/wolf-game-animated.glb");
+assert.ok(wolf.equals(readFileSync("public/wolf-game-animated.glb")));
+assert.ok(source.includes("/wolf-game-animated.glb"));
+source = source.replaceAll("/wolf-game-animated.glb", () => modelURI(wolf));
+const deer = readFileSync("dist/deer.glb");
+assert.ok(deer.equals(readFileSync("public/deer.glb")));
+assert.ok(source.includes("/deer.glb"));
+source = source.replaceAll("/deer.glb", () => modelURI(deer));
+const boar = readFileSync("dist/boar.glb");
+assert.ok(boar.equals(readFileSync("public/boar.glb")));
+assert.ok(source.includes("/boar.glb"));
+source = source.replaceAll("/boar.glb", () => modelURI(boar));
+const trees = readFileSync("dist/realistic-trees.glb");
+assert.ok(trees.equals(readFileSync("public/realistic-trees.glb")));
+assert.ok(source.includes("/realistic-trees.glb"));
+source = source.replaceAll("/realistic-trees.glb",()=>modelURI(trees));
+const stag = readFileSync("dist/spotted-stag.png");
+assert.ok(stag.equals(readFileSync("public/spotted-stag.png")));
+assert.ok(source.includes("/spotted-stag.png"));
+source = source.replaceAll(
+  "/spotted-stag.png",
+  () => "data:image/png;base64," + stag.toString("base64"),
+);
+for (const [name, data] of Object.entries(binaries)) {
+  assert.ok(
+    readFileSync("public/" + name).equals(data),
+    name + " differs from the original",
+  );
+  if (!name.endsWith("bin") && !source.includes("/" + name)) continue;
+  assert.ok(source.includes("/" + name), name + " missing from bundle");
+  const type = name.endsWith("bin") ? "application/octet-stream" : "image/jpeg";
+  source = source.replaceAll(
+    "/" + name,
+    () => "data:" + type + ";base64," + data.toString("base64"),
+  );
+}
+for(const name of ["HIKER-body.jpeg","HIKER-jacket.jpeg","HIKER-trousers.jpeg","HIKER-backpack.jpeg","HIKER-shoes.jpeg"]){
+  const asset=readFileSync("dist/"+name);
+  assert.ok(asset.equals(readFileSync("public/"+name)));
+  if(!source.includes("/"+name))continue; // unused legacy textures stay in public/
+  source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));
+}
+const mainCharacter=readFileSync("dist/main-character.bin");
+assert.ok(mainCharacter.equals(readFileSync("public/main-character.bin")));
+assert.ok(source.includes("/main-character.bin"));
+source=source.replaceAll("/main-character.bin",()=>modelURI(mainCharacter));
+for(const name of ["main-character-body.jpg","main-character-head.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
+const wildlifeAudio=JSON.parse(readFileSync("wildlife-audio.json","utf8"));
+for(const {file,sha256} of wildlifeAudio){
+ const asset=readFileSync("dist/wildlife-audio/"+file);
+ assert.equal(createHash("sha256").update(asset).digest("hex"),sha256,file);
+ const src="/wildlife-audio/"+file;
+ assert.ok(source.includes(src),src+" missing from game bundle");
+ source=source.replaceAll(src,()=>"data:audio/"+(file.endsWith(".flac")?"flac":"ogg")+";base64,"+asset.toString("base64"));
+}
+console.log("Verified and embedded "+wildlifeAudio.length+" original wildlife recordings");
+html = html
+  .replace(css[0], () => "<style>" + text(css[1]) + "</style>")
+  .replace(
+    js[0],
+    () =>
+      '<script type="module">' +
+      source.replaceAll("</script", "<\\/script") +
+      "</script>",
+  );
+assert.ok(!html.includes('src="/assets/'));
+console.log(
+  "Verified " + Object.keys(binaries).length + " original character assets",
+);
+writeFileSync(file, html);
+console.log("Built " + file);

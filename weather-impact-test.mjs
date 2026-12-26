@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import * as T from "three";
+import {updateSoak} from "./src/wetClothing.js";
+import {addHitMark,updateHitMarks,disposeHitMarks} from "./src/hitEffects.js";
+let w={body:0,bottom:0};
+for(let i=0;i<240;i++)w=updateSoak(w,1,0,false,1/60);
+assert(w.body>.8);
+const wet=w.body;for(let i=0;i<60;i++)w=updateSoak(w,1,0,false,1/60,true);assert(w.body<wet&&w.body>.7);
+w={body:0,bottom:0};for(let i=0;i<120;i++)w=updateSoak(w,0,.6,false,1/60);assert(w.bottom>.8&&w.body===0);
+for(let i=0;i<120;i++)w=updateSoak(w,0,1.5,true,1/60);assert(w.body>.98);
+const scene=new T.Scene(),rig={visible:true},part={matrix:new T.Matrix4()},point=new T.Vector3(.1,.2,.3),n=new T.Vector3(0,0,1);
+addHitMark(rig,part,point,n,point,scene,1);assert.equal(scene.children.length,2);
+const mark=rig.wounds[0].mark;part.matrix.makeTranslation(2,0,0);updateHitMarks(rig,.5);assert(mark.position.distanceTo(new T.Vector3(2.1,.2,.311))<.000001);assert.equal(scene.children.length,1);
+rig.visible=false;updateHitMarks(rig,.1);assert(!mark.visible);disposeHitMarks(rig);assert.equal(scene.children.length,0);
+console.log("Verified rain accumulation, shelter drying, wading, swimming, attached wound, particle expiry and cleanup.");

@@ -1,0 +1,37 @@
+WINDWARD animal recordings
+Original downloaded recordings are unchanged; the game plays excerpts with volume, panning and playback-rate adjustments. Share-alike licenses continue to apply to the respective audio assets, including any edits.
+
+wolf.ogg: Wolf howls — U.S. Fish and Wildlife Service
+Public domain: https://www.fws.gov/
+Source: https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg
+SHA256: 98129d715778d3a46476784090d92c1ff3a74957838ec88de187d6ab603188fd
+
+bear.ogg: Bear cub growl — Shizhao
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+Source: https://commons.wikimedia.org/wiki/File:Bear_growl.ogg
+SHA256: 8ac5fe6fa5a92b9f0a5b9935d40c265b03c692a5dad9ee136e67f5c630377c93
+
+deer.ogg: Red deer call — Jugrü
+CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+Source: https://commons.wikimedia.org/wiki/File:Hirsch_roehrt.ogg
+SHA256: 1d4be61ea71577f54a8f12f9d93acaa96b8f2a45bfd68c847b11725ab2db12ac
+
+boar.ogg: Boar growls — GrWolf1129
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Source: https://commons.wikimedia.org/wiki/File:Boar.Grwls(1).ogg
+SHA256: 0d613fdb91b72653111bf998919020213d4d2415514331b001b6c0355a0acaaa
+
+fox.ogg: Red fox calls — Aubrey John Williams / The British Library Board
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Source: https://commons.wikimedia.org/wiki/File:Red_Fox_(Vulpes_vulpes)_(W1CDR0001529_BD12).ogg
+SHA256: 9f0d04e4b15e5f9d6291322a7108e13310163f325d1da99828854e196d7ef93f
+
+rabbit.flac: Sounds of a house rabbit — Fiver, der Hellseher
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Source: https://commons.wikimedia.org/wiki/File:Sounds_of_a_rollicking_House_Rabbit.flac
+SHA256: de4d2b3d204b47f0e4aa78f79f90b38beb7bd0f982df58b92d43227f51ff505c
+
+bird.ogg: Killdeer call — U.S. National Park Service
+Public domain: https://www.nps.gov/
+Source: https://commons.wikimedia.org/wiki/File:Charadrius_vociferus.ogg
+SHA256: ecc0a6e4f4698d61c9e4b0ad607237180fd170ac0a4f7f55786cbc39e5e8ac0d

@@ -1,0 +1,364 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #112831;
+  color: #fffdf3;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  accent-color: #efcb8b;
+}
+button,
+select {
+  background: #ffffff10;
+  border: 1px solid #fff3;
+  border-radius: 6px;
+  padding: 9px 13px;
+}
+button:hover {
+  background: #ffffff25;
+}
+option {
+  background: #14262b;
+}
+#load,
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#load {
+  text-align: center;
+  padding-top: 48vh;
+  background: #102328;
+  letter-spacing: 0.18em;
+}
+#hud {
+  background: linear-gradient(
+    0deg,
+    #09161868,
+    transparent 21%,
+    transparent 88%,
+    #10203128
+  );
+  text-shadow: 0 1px 6px #071012af;
+}
+#place,
+#menu,
+#stats,
+#prompt,
+#compass,
+#photo {
+  position: absolute;
+}
+#place {
+  bottom: 5%;
+  left: 3.6%;
+}
+.eyebrow,
+#meta,
+#photo {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.eyebrow {
+  color: #ffe0a1;
+}
+#location,
+h1 {
+  font:
+    normal 38px Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  margin: 6px 0 10px;
+}
+#meta {
+  letter-spacing: 0.13em;
+}
+#menu {
+  bottom: 5%;
+  right: 3.5%;
+  pointer-events: auto;
+  background: #0c1b2070;
+  backdrop-filter: blur(10px);
+}
+kbd {
+  font: 12px "Segoe UI";
+  border: 1px solid #fff8;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-right: 6px;
+}
+#stats {
+  top: 4%;
+  left: 3%;
+  font: 13px monospace;
+}
+#prompt,
+#photo {
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1722259c;
+  padding: 10px 18px;
+  border-radius: 5px;
+}
+#freelook {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1722259c;
+  color: #ffe0a1;
+  padding: 7px 14px;
+  border-radius: 5px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+#prompt:empty,
+[hidden] {
+  display: none !important;
+}
+#compass {
+  top: 4%;
+  left: 50%;
+  width: 290px;
+  transform: translateX(-50%);
+  height: 52px;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 22%,
+    black 78%,
+    transparent
+  );
+}
+#ticks span {
+  position: absolute;
+  top: 10px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  font-size: 13px;
+}
+#ticks span:after {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 6px;
+  margin: 6px auto;
+  background: #fff9;
+}
+#ticks span:empty {
+  top: 28px;
+}
+#compass:before {
+  content: "◆";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffdd8b;
+  font-size: 10px;
+}
+dialog {
+  background: #102226ec;
+  backdrop-filter: blur(20px);
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  color: inherit;
+  padding: 32px;
+  width: min(92vw, 450px);
+  max-height: 94vh;
+}
+dialog::backdrop {
+  background: #08151b66;
+}
+label,
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0;
+}
+p,
+#journal {
+  color: #bdd0cc;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.row button {
+  font-size: 13px;
+}
+#resume {
+  width: 100%;
+  background: #f3d597;
+  color: #162e31;
+  font-weight: 600;
+  padding: 13px;
+}
+input,
+select {
+  max-width: 50%;
+}
+#kit {
+  position: absolute;
+  right: 3.5%;
+  top: 4%;
+  text-align: right;
+  line-height: 1.65;
+  font-size: 13px;
+  text-shadow:
+    0 1px 5px #09161c,
+    0 1px 14px #09161c;
+}
+#equipment {
+  font: 21px Georgia;
+  color: #fff4d8;
+}
+#supplies {
+  color: #ffe0a1;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  white-space: pre;
+}
+#actions {
+  font-size: 12px;
+  white-space: pre;
+}
+#returnCamp {
+  width: 100%;
+  margin-bottom: 10px;
+}
+#returnCamp:disabled {
+  display: none;
+}
+#reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#reticle:after,
+#reticle:before {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  inset: 0;
+  background: conic-gradient(#ffdc87 var(--draw), #ffffff75 0);
+  mask: radial-gradient(transparent 57%, black 59%);
+}
+#reticle:after {
+  inset: 13px;
+  background: white;
+  mask: none;
+}
+@media (max-width: 880px) {
+  #kit {
+    top: 12%;
+  }
+  #prompt {
+    bottom: 20%;
+    width: max-content;
+    max-width: 90%;
+  }
+}
+
+#wound {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 42%, #ac2511);
+  opacity: 0;
+}
+#vitals {
+  position: absolute;
+  left: 3.6%;
+  top: 5%;
+  width: 218px;
+  background: #0e1d20cc;
+  padding: 12px 15px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #fff8e6;
+}
+#vitals strong {
+  font-size: 10px;
+  letter-spacing: 0.17em;
+}
+#health {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+#track {
+  background: #ffffff36;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#bar {
+  height: 100%;
+  background: #fa9f79;
+  transition: width 0.19s;
+}
+#danger:not(:empty) {
+  margin-top: 8px;
+  color: #ffcf95;
+}
+@media (max-width: 720px) {
+  #vitals {
+    top: auto;
+    bottom: 28%;
+    width: 192px;
+  }
+}
+
+/* Expedition HUD: condensed, legible, restrained adventure-game styling. */
+#mission-card{position:absolute;right:3.5%;top:5%;width:min(310px,37vw);padding:15px 17px 13px;border:1px solid #e8ca8860;border-left:3px solid #e9c581;background:linear-gradient(135deg,#102326e8,#101a20b9);box-shadow:0 8px 30px #0003;border-radius:4px;pointer-events:none;}
+#mission-kicker{font-size:10px;letter-spacing:.18em;color:#efcb88;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+#mission-title{font:600 21px Georgia,serif;margin:7px 0 6px;color:#fff5dc}
+#mission-desc{font-size:12px;line-height:1.46;color:#e0e7e3}
+#mission-detail{margin-top:10px;font-size:11px;color:#e9cf9a;font-weight:600}
+#mission-progress{height:3px;margin-top:7px;background:#ffffff20;border-radius:4px;overflow:hidden}
+#mission-progress span{display:block;height:100%;width:0%;background:#eac67f;transition:width .2s}
+#mission-nav{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:11px;color:#ffe1a5}
+#mission-arrow{display:inline-block;font-size:17px;line-height:1;transform:rotate(var(--mission-turn,0deg))}
+#mission-log{position:absolute;top:30%;right:3.5%;width:min(310px,37vw);background:#102326ef;border:1px solid #a59a7a66;padding:15px;border-radius:4px;color:#e5e9e2;line-height:1.6;font-size:12px}
+#mission-log b{color:#f1cc8e}
+#mission-toast{position:absolute;top:24%;left:50%;transform:translateX(-50%);text-align:center;color:#ffdd9c;background:#122126d9;border-block:1px solid #e7be6c80;padding:12px 30px;letter-spacing:.07em;}
+#cinematic{position:fixed;inset:0;z-index:5;pointer-events:none;color:#fff9e9;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(0deg,#000b,transparent 24%,transparent 80%,#0006)}
+#cinematic:before,#cinematic:after{content:"";position:absolute;left:0;right:0;background:#060909;height:9vh}
+#cinematic:before{top:0}#cinematic:after{bottom:0}
+#cinematic-copy{z-index:1;text-align:center;margin-bottom:15vh;text-shadow:0 2px 15px #0005;max-width:92vw}
+#cinematic-subtitle{letter-spacing:.32em;font-size:11px;font-weight:700;color:#efcf89}
+#cinematic-title{font:normal clamp(31px,5vw,68px) Georgia,serif;margin:10px 0}
+#cinematic-line{font-size:clamp(13px,1.5vw,18px);letter-spacing:.04em}
+#cinematic-skip{position:absolute;z-index:2;right:3.5%;bottom:3vh;font-size:12px;color:#d7d9d4}
+@media(max-width:720px){#mission-card,#mission-log{width:52vw;right:2%;top:11%;padding:10px}#mission-log{top:38%}#mission-title{font-size:17px}#mission-desc{font-size:11px}#mission-kicker{font-size:9px}}
+
+/* Keep the expedition HUD separate from the inventory in every viewport. */
+#mission-card{left:3.5%;right:auto;top:12%;width:min(310px,37vw)}
+#mission-log{left:3.5%;right:auto;top:calc(12% + 182px);max-height:42vh;overflow:auto}
+@media(max-width:720px){#mission-card{left:2%;right:auto;top:23%;width:52vw}#mission-log{left:2%;right:auto;top:calc(23% + 164px);max-height:31vh}}
+
+/* Wrap the survival inventory and commands so long inventory values never cover missions. */
+#kit{max-width:48vw}#supplies,#actions{white-space:pre-line;overflow-wrap:anywhere}

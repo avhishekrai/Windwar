@@ -1,0 +1,15 @@
+{
+  "source": 124249644,
+  "optimized": 15329160,
+  "originalTriangles": 1376186,
+  "optimizedTriangles": 40405,
+  "variants": 2,
+  "materials": 2,
+  "attribution": {
+    "author": "Nicholas-3D (https://sketchfab.com/Nicholas01)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/more-realistic-trees-free-b5b506fc4f5d4af9b546283bdf0c6a15",
+    "title": "More Realistic Trees Free!",
+    "modifications": "Simplified geometry, merged materials, normalized dimensions and alpha-masked foliage for Windward"
+  }
+}

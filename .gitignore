@@ -1,0 +1,22 @@
+# Local-only data and generated/recovery files
+node_modules/
+dist/
+backup/
+RTX-game-profile/
+perf-browser-*/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.save
+windward-save*.json
+# Original working files are not needed in the distributable game.
+/main t pose.fbx
+/Jumping Up.fbx
+/more_realistic_trees_free.glb
+/deer_-_realistic_3d_model_demo_free.glb
+/boar_-_realistic_3d_model_demo_free.glb

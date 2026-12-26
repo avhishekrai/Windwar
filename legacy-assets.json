@@ -1,0 +1,126 @@
+{
+  "rig.bin": {
+    "bytes": 2250651,
+    "sha256": "90057e37fff2cf581c5b70d9b5a1108a5e42d760f47026b0242454bd466368f6"
+  },
+  "motion.bin": {
+    "bytes": 114895,
+    "sha256": "da2e12988ca1a3920c2f00d488f6bfd4e349aeb24a8aa2f9ba4f8cced6d87975"
+  },
+  "BACKPACK-baseColor.jpeg": {
+    "bytes": 45387,
+    "sha256": "eff57f743fe1e93cf887149b53ffbec356bb04aeea5f81de178ffc4a20972284"
+  },
+  "BACKPACK-normal.jpeg": {
+    "bytes": 93035,
+    "sha256": "02480ad3fd45fb7b65d9f78649a7f35424825b2a722c9588273b92bf10b14c53"
+  },
+  "BACKPACK-orm.jpeg": {
+    "bytes": 57269,
+    "sha256": "af4bd05cac0f0146fd733304ca83ab614e2a607e6582c6e1d3d4d50684206f19"
+  },
+  "BODY-baseColor.jpeg": {
+    "bytes": 68515,
+    "sha256": "e44947e371bc9125cf5049f95721178887219ee92a1a4fdb6d2d2ade29306933"
+  },
+  "BODY-normal.jpeg": {
+    "bytes": 54614,
+    "sha256": "0fff23f46c4646f07e9f50724ec841c215185b7e4aca317a83f8a5cbb0529cdd"
+  },
+  "EYE-baseColor.jpeg": {
+    "bytes": 31970,
+    "sha256": "648d1f05597c5c8a92b3a32957a947fec69a154bd4caca5f22013bb974ab8f20"
+  },
+  "EYE-normal.jpeg": {
+    "bytes": 6561,
+    "sha256": "c9745065ce13518afec92fc73799c5274f8b8c0043fe6791524633ff85cd9fae"
+  },
+  "EYE-ao.jpeg": {
+    "bytes": 3196,
+    "sha256": "887c016c9cc48b3e6fb929319978128c6aac32a7ed7b3b5540bb195505242a06"
+  },
+  "BROW-baseColor.jpeg": {
+    "bytes": 21394,
+    "sha256": "b3a0385495f15027e23ad607f3e637888d631e2143e7f99dfc4625bfd17dd772"
+  },
+  "BROW-opacity.jpeg": {
+    "bytes": 65898,
+    "sha256": "66386b66fc82c10304fbf14d2dac6668c212cfbf673dc15b8fe07239fb61f47c"
+  },
+  "BROW-normal.jpeg": {
+    "bytes": 50680,
+    "sha256": "bbef437961343c5771af2643267705e3ec1537a050450b8b93c014fa3c6ba6be"
+  },
+  "GLOVES-baseColor.jpeg": {
+    "bytes": 32440,
+    "sha256": "230734bc199b4df478a294fe3866f2472ed6c82f1723e51af50cf76b4aef7334"
+  },
+  "GLOVES-normal.jpeg": {
+    "bytes": 68342,
+    "sha256": "f6abe3ce0247976fbfb8a83f71392b26b52b4727f269df1b9301bcea6d0d15ee"
+  },
+  "GLOVES-orm.jpeg": {
+    "bytes": 38333,
+    "sha256": "09af7ec3c50214899abf65f90fd40b0a3ed1b944e92d5ff7bef58db92ed78bdc"
+  },
+  "HAIR-baseColor.jpeg": {
+    "bytes": 31480,
+    "sha256": "1faea5085281edbdd0ede12b4a743f2648c2ba01d60a6f71d89aaad97b88b14b"
+  },
+  "HAIR-alpha.jpeg": {
+    "bytes": 52131,
+    "sha256": "2d6b8bd1dd8c400bba69339372313e381efe3f222471ef94a6b83bb8d938ba48"
+  },
+  "HAIR-normal.jpeg": {
+    "bytes": 5961,
+    "sha256": "08a36489c79c6085df119f474f775b853e745f77d59475ee9a02ae049c90bc7b"
+  },
+  "JACKET-baseColor.jpeg": {
+    "bytes": 36442,
+    "sha256": "6eb34fbafe76bb4d4bb53824c466c3496fe963c0b00124ca87943d7e8740471b"
+  },
+  "JACKET-normal.jpeg": {
+    "bytes": 68645,
+    "sha256": "6f711b66836b2698412044df1f02897b31ba8bdee3e7189aa8a86941cb7b513f"
+  },
+  "JACKET-orm.jpeg": {
+    "bytes": 44415,
+    "sha256": "46d1e63ef474ebf03219552c9197c003ec76fbf4403504b75110525f040b5af7"
+  },
+  "JEANS-baseColor.jpeg": {
+    "bytes": 42584,
+    "sha256": "9cdf46506c9ae118ed02242f76680a220fee9e46ce5ccb0aee61c2ab2bf751e2"
+  },
+  "JEANS-normal.jpeg": {
+    "bytes": 56416,
+    "sha256": "6f2dc8c18f513ef10954836d4e44cb40a5befd65a92c0b676bf187c82cd74262"
+  },
+  "JEANS-orm.jpeg": {
+    "bytes": 30959,
+    "sha256": "dea12d354845b4e08166d3a4de908b35ad83d0379cb16c18c01d9adcff3bc24e"
+  },
+  "MOUTH-baseColor.jpeg": {
+    "bytes": 12569,
+    "sha256": "d689af4aa5c2cf312516928e27549fdefe57954b97e143aea32418f8e129114b"
+  },
+  "MOUTH-normal.jpeg": {
+    "bytes": 19831,
+    "sha256": "585b19d8bab3f39c926ff13f1a544d5f5696acaaf30623f3a5df976c9347f770"
+  },
+  "MOUTH-orm.jpeg": {
+    "bytes": 13210,
+    "sha256": "f12f460e46e3313438452a94b27bf72fbcec6ea7ced32a1b457f1fd869d297f4"
+  },
+  "SHOES-baseColor.jpeg": {
+    "bytes": 34977,
+    "sha256": "46383db577fdb23356d696a3711d3d5277a0b920aaceb3e27ceacc241852be61"
+  },
+  "SHOES-normal.jpeg": {
+    "bytes": 50996,
+    "sha256": "92c97c56e7665d65a9b639732fcbcf5a2f569a64ea7fd0ccefc926e47292adc8"
+  },
+  "SHOES-orm.jpeg": {
+    "bytes": 54448,
+    "sha256": "eada197d6ce81925ca7fd5d1b32d26a6130392e71f76c83555380e61387a84d7"
+  }
+}

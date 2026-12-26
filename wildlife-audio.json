@@ -1,0 +1,65 @@
+[
+  {
+    "file": "wolf.ogg",
+    "title": "Wolf howls",
+    "creator": "U.S. Fish and Wildlife Service",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg",
+    "licenseUrl": "https://www.fws.gov/",
+    "sha256": "98129d715778d3a46476784090d92c1ff3a74957838ec88de187d6ab603188fd"
+  },
+  {
+    "file": "bear.ogg",
+    "title": "Bear cub growl",
+    "creator": "Shizhao",
+    "license": "CC BY 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bear_growl.ogg",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "sha256": "8ac5fe6fa5a92b9f0a5b9935d40c265b03c692a5dad9ee136e67f5c630377c93"
+  },
+  {
+    "file": "deer.ogg",
+    "title": "Red deer call",
+    "creator": "Jugrü",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hirsch_roehrt.ogg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "sha256": "1d4be61ea71577f54a8f12f9d93acaa96b8f2a45bfd68c847b11725ab2db12ac"
+  },
+  {
+    "file": "boar.ogg",
+    "title": "Boar growls",
+    "creator": "GrWolf1129",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Boar.Grwls(1).ogg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha256": "0d613fdb91b72653111bf998919020213d4d2415514331b001b6c0355a0acaaa"
+  },
+  {
+    "file": "fox.ogg",
+    "title": "Red fox calls",
+    "creator": "Aubrey John Williams / The British Library Board",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Red_Fox_(Vulpes_vulpes)_(W1CDR0001529_BD12).ogg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha256": "9f0d04e4b15e5f9d6291322a7108e13310163f325d1da99828854e196d7ef93f"
+  },
+  {
+    "file": "rabbit.flac",
+    "title": "Sounds of a house rabbit",
+    "creator": "Fiver, der Hellseher",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sounds_of_a_rollicking_House_Rabbit.flac",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha256": "de4d2b3d204b47f0e4aa78f79f90b38beb7bd0f982df58b92d43227f51ff505c"
+  },
+  {
+    "file": "bird.ogg",
+    "title": "Killdeer call",
+    "creator": "U.S. National Park Service",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Charadrius_vociferus.ogg",
+    "licenseUrl": "https://www.nps.gov/",
+    "sha256": "ecc0a6e4f4698d61c9e4b0ad607237180fd170ac0a4f7f55786cbc39e5e8ac0d"
+  }
+]

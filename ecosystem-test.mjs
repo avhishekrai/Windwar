@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import {createFamily,wantsHunt,acceptablePrey,needsTick,tickFamily,familyMeal,familyAction} from "./src/ecosystem.js";
+import {coordinate} from "./src/hunt.js";
+function animal(kind,sex,x=0,z=0){return {kind,sex,x,z,y:20,scale:kind===5?.9:1,hp:2,rig:{visible:true,age:20},hunger:.3,energy:.9,random:()=>.5,yaw:0,speed:0,alarm:0,panic:0,mode:"watch",hx:x,hz:z};}
+const male=animal(5,"m"),female=animal(5,"f",1),pack=[male,female],den={x:0,z:0};createFamily(pack,den,17);
+const deer=animal(1,"f",5),bear=animal(6,"f",3),fox=animal(2,"m",2),rabbit=animal(3,"m",4),boar=animal(4,"f",5);
+assert(!wantsHunt(male,pack));assert(acceptablePrey(male,deer,2));assert(!acceptablePrey(male,bear,3));assert(!acceptablePrey(male,fox,3));assert(!acceptablePrey(male,boar,2));assert(acceptablePrey(fox,rabbit,1));assert(!acceptablePrey(fox,deer,1));
+const player={x:50,z:0,y:20,scale:1,hp:1},world={sample:()=>({h:20,slope:0}),blocked:()=>false};
+coordinate(pack,[...pack,deer,bear,fox],player,world,.2,1); assert(!pack.hunt.target);
+male.hunger=.8;coordinate(pack,[...pack,deer,bear,fox],player,world,.2,1);assert.equal(pack.hunt.target,deer);
+male.hunger=female.hunger=.2;pack.hunt.target=null;
+pack.family.cooldown=0;tickFamily(pack,.1,1,()=>{});assert(pack.family.court);
+tickFamily(pack,3,1,()=>{});assert(pack.family.pregnancy);
+let births=0;const born=(mother,i)=>{births++;const pup=animal(5,i?"f":"m",.3);Object.assign(pup,{young:true,mother,adultScale:.9,ageYoung:0,hunger:.65});pack.push(pup);};
+tickFamily(pack,40,1,born);assert.equal(births,2);const pup=pack[2];assert(!wantsHunt(pup,pack));assert(pup.scale<=.9);
+needsTick(pup,1,1);assert(pup.scale<.5);
+male.hunger=.9;assert(wantsHunt(male,pack));familyMeal(pack,male,deer);male.x=5;female.x=4;
+assert.equal(familyAction(male,pack,1,.2).action,"feed");tickFamily(pack,5.2,1,()=>{});assert.equal(pack.family.meal.phase,"carry");assert.equal(familyAction(male,pack,1,.2).action,"carry");
+male.x=0;familyAction(male,pack,1,.2);assert(pack.family.foodStock>.9);assert(!pack.family.meal);pup.action="feed";const old=pup.hunger;tickFamily(pack,2,1,()=>{});assert(pup.hunger<old);
+assert(!wantsHunt(pup,pack));
+console.log("Verified species-appropriate prey, hunger-gated hunting, courtship, gestation, offspring growth, den care, carried food and feeding cubs.");

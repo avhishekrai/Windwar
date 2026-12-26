@@ -1,0 +1,32 @@
+
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {readFileSync} from 'node:fs';
+import {createSierraSurface,spectralHeight,shoreGain,waterTransmission,sierraUniforms} from './src/sierraSurface.js';
+import {waveSeeds,periods} from './src/sierra/spectrum.js';
+const renderer={capabilities:{getMaxAnisotropy:()=>4}};
+const terrain={heightAt:()=>-2};
+const sun=new T.Vector3(.2,.85,-.3).normalize();
+const sea=createSierraSurface(renderer,1,terrain,sun);
+const h0=sea.field.height.image.data.slice(),s0=sea.field.texture.image.data.slice();
+sea.update(.25,.2,.9);
+assert.ok(h0.some((x,i)=>x!==sea.field.height.image.data[i]));
+assert.ok(s0.some((x,i)=>x!==sea.field.texture.image.data[i]));
+assert.equal(sea.field.texture.mipmaps.length,7);
+assert.equal(sea.economy,true);assert.ok(sierraUniforms.sierraSlope.value.image.data instanceof Uint8Array);
+assert.ok(Math.abs(spectralHeight(sea.field.height,3,4)-spectralHeight(sea.field.height,3+periods[0],4))<1e-6);
+const a=sea.buoyancy(3,6,.2,.25),b=sea.buoyancy(3,6,.2,.95);
+assert.ok(Object.values(a).every(Number.isFinite));
+assert.ok(Object.values(b).some((v,i)=>Math.abs(v-Object.values(a)[i])>1e-5));
+assert.ok(Math.abs(b.heave)<.45&&Math.abs(b.pitch)<=.12&&Math.abs(b.roll)<=.14);
+assert.ok(shoreGain(0)<shoreGain(.5)&&shoreGain(.5)===1);
+const shallow=waterTransmission(.3,.9),deep=waterTransmission(3,.9);
+assert.ok(shallow.every((x,i)=>x>deep[i]));
+assert.ok(deep[0]<deep[2]);
+assert.equal(waveSeeds(64).length,64*64*4);
+assert.match(readFileSync('src/sierra/LICENSE','utf8'),/Copyright \(c\) 2026 Rehan/);
+assert.match(readFileSync('src/water.js','utf8'),/sierraDisplacement\(st,column\)/);
+assert.match(readFileSync('src/rowboat.js','utf8'),/world.waterSurface.buoyancy/);
+const high=createSierraSurface(renderer,2,terrain,sun);assert.equal(high.economy,false);assert.ok(sierraUniforms.sierraSlope.value.image.data instanceof Uint16Array);
+console.log('Verified original Sierra two-band FFT, periodic height sampling, animated slopes, depth optics and synchronized boat buoyancy.');
+
