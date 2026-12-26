@@ -1,3 +1,4 @@
+import {wildlifeAllowed, shrineClear} from "./valleyMap.js";
 import {cityLot} from "./district.js";
 import TerrainWorker from "./terrain.worker.js?worker&inline";
 import * as T from "three";
@@ -8,6 +9,7 @@ import { obstacleCache } from "./performance.js";
 export class World {
   constructor(scene, q) {
     this.scene = scene;
+    this.wildlifeAllowed=wildlifeAllowed;
     this.q = q;
     this.mat = groundMaterial(false,q);
     this.far = groundMaterial(true,q);
@@ -125,7 +127,7 @@ export class World {
         this.gz,
         (a, b) => this.sample(a, b),
         this.q,
-        (a,b)=>cityLot(a,b)||this.campClear?.(a,b),
+        (a,b)=>cityLot(a,b)||shrineClear(a,b)||this.campClear?.(a,b),
       );
     }
   }
@@ -165,7 +167,7 @@ export class World {
       y < b + size &&
       (a - x) ** 2 + (c - z) ** 2 < (r + radius) ** 2;
     return !!(
-      this.oldTownBlock?.(x,y,z,r,h) || this.cityBlock?.(x,y,z,r,h) || this.campBlock?.(x, y, z, r, h) ||
+      this.houseBlock?.(x,y,z,r,h) || this.oldTownBlock?.(x,y,z,r,h) || this.cityBlock?.(x,y,z,r,h) || this.campBlock?.(x, y, z, r, h) ||
       this.landmarks.some(overlaps) ||
       this.obstacles
         ?.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8))

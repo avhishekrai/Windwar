@@ -44,6 +44,15 @@ root.position.y = 20;
 camera.position.set(0.73, 21.51, 2.48);
 scene.add(camera, root);
 const world = {
+  // Fixed close-range archery targets in this isolated flat test scene.
+  faunaSites: [
+    ["ridge", -2.8, -8.7, false, 10],
+    ["brush", 5.2, -5.8, true, 18],
+    ["warren", 11, -10, 3, 58],
+    ["oak", -12, 5, 4, 104],
+    ["pine-pack", -37, -20, 5, 827],
+    ["honey", 17, 16, 6, 135],
+  ],
   scene,
   sample: () => ({ h: 20, slope: 0 }),
   blocked: (...args) => world.campBlock?.(...args),
@@ -79,6 +88,197 @@ function key(letter, type = "keydown") {
   step();
 }
 step();
+if (process.argv.includes("--bridge")) {
+  const { height, crossingHeight: H } = await import("./src/land.js");
+  const { valley } = await import("./src/valley.js");
+  world.landmarks = [];
+  world.sample = (x, z) => ({
+    h: height(x, z),
+    slope: Math.hypot(
+      height(x + 1, z) - height(x, z),
+      height(x, z + 1) - height(x, z),
+    ),
+  });
+  world.heightAt = height;
+  Object.assign(ui.boat, { root: new T.Group(), yaw: () => 0, update() {} });
+  const { controls } = await import("./src/control.js");
+  const input = controls(hero, camera, world, events, ui);
+  const tick = valley(world, ui, {}, hero);
+  input.reset(36, -82);
+  let seen = new Set(), grips = new Set(), maxGripError=0;
+  function run(n) {
+    for (let i = 0; i < n; i++) {
+      const state = input.update(0.05);
+      update(0.05, state, 1);
+      tick(
+        0.05,
+        root.position,
+        {
+          stage: data?.crossed ? 6 : 3,
+          step: data?.crossed ? "landing" : "thread",
+        },
+        {},
+        0,
+        12,
+      );
+      for (const name of ["Bir", "Tara", "Maya", "Aama"]) {
+        const actor=scene.getObjectByName(name), v=actor.position;
+        if(actor.userData.bridgePose?.weight>.95){grips.add(name);maxGripError=Math.max(maxGripError,actor.userData.bridgePose.error);}
+        if (v.x > 47 && v.x < 51) {
+          assert.ok(v.y > 15.6);
+          seen.add(name);
+        }
+      }
+      if (ui.chore)
+        assert.ok(
+          Number.isFinite(
+            hero.boneByName.hand_r.getWorldPosition(new T.Vector3()).x,
+          ),
+        );
+    }
+  }
+  const press = (k, type = "keydown") =>
+    events.dispatchEvent(Object.assign(new Event(type), { code: "Key" + k }));
+  run(3);
+  assert.equal(world.bridgeDeck(49, -82, H), undefined);
+  press("R");
+  assert.ok(!ui.chore);
+  press("G");
+  assert.equal(data.rope, 2);
+  press("R");
+  run(45);
+  assert.ok(ui.chore);
+  press("X");
+  assert.ok(!ui.chore);
+  assert.equal(data.wood, 14);
+  run(610);
+  press("R");
+  run(60);
+  assert.ok(ui.chore);
+  press("X");
+  run(2);
+  assert.equal(data.wood, 14);
+  press("R");
+  run(300);
+
+  assert.ok(data.bridge);
+  assert.equal(data.wood, 4);
+  assert.equal(data.rope, 0);
+  const { wind, windDirection } = await import("./src/weatherUniforms.js");
+  const spread = () =>
+    hero.boneByName.hand_l
+      .getWorldPosition(new T.Vector3())
+      .distanceTo(hero.boneByName.hand_r.getWorldPosition(new T.Vector3()));
+  wind.value = 1.8;
+  windDirection.value.set(0, 1);
+  press("D");
+  run(135);
+  const grab=world.crossing.reaction();
+  assert.equal(grab.phase,"brace","strong sway triggers rope brace");
+  assert.ok(grab.contact.weight>.95 && grab.contact.contact.distanceTo(grab.contact.target)<.025,"player palm contacts moving rope");
+  hero.syncVisual();
+  assert.ok(hero.visual.palm(grab.contact.hand).distanceTo(grab.contact.target)<.11,"visible main character hand follows rope");
+  const mid = root.position;
+  assert.ok(Math.abs(mid.y - world.bridgeDeck(mid.x, mid.z, H)) < 0.005);
+  const lane=mid.z+82-world.crossing.side(mid.x-49);
+  assert.ok(Math.abs(lane)>.60&&Math.abs(lane)<.85,"character steps toward accessible side rope without crossing rail");
+  assert.equal(Math.abs(world.crossing.side(10)), 0);
+  run(165);
+  assert.ok(spread() < 0.95, "normal walk at landing");
+  assert.equal(world.crossing.reaction().phase,"steady","release rope on stable bank");
+  wind.value = 0;
+  press("D", "keyup");
+  assert.ok(data.crossed);
+  assert.equal(seen.size, 2);
+  assert.equal(grips.size,2,"both bridge work villagers grab ropes");
+  assert.ok(maxGripError<.045,"villager palms stay within real rope radius: "+maxGripError);
+  press("A");
+  run(300);
+  assert.ok(root.position.x < 39);
+  console.log(
+    "Bridge cost, cancellation, both helpers, two-way walking and crossing progress passed.",
+  );
+  press("A", "keyup");
+  run(1800);
+  assert.equal(seen.size, 4);
+  const { crossing } = await import("./src/bridge.js");
+  const copy = { scene: new T.Scene() };
+  const unloaded = crossing(
+    copy,
+    hero,
+    {},
+    JSON.parse(JSON.stringify(data)),
+    () => {},
+    () => {},
+  );
+  assert.ok(copy.bridgeDeck(49, -82, H) > 15.6);
+  const unloadedHeight = copy.bridgeDeck(49, -82, H);
+  const walker = { root: new T.Group() };
+  for (let i = 0; i < 30; i++) {
+    walker.root.position.set(49, H, -81.6);
+    // simulate an individual moving load through the public route
+    walker.name = "Tara";
+    walker.route = [[61, -81.6]];
+    unloaded.duty(walker, 0.05, 12, 0, { stage: 3 });
+    unloaded.advance(0.05, false, 0);
+    walker.deckOffset = 0;
+  }
+  assert.ok(
+    copy.bridgeDeck(49, -82, H) < unloadedHeight - 0.015,
+    "villager load",
+  );
+  for (const direction of [1, -1]) {
+    wind.value = 2;
+    windDirection.value.set(0, direction);
+    let drift = 0;
+    for (let n = 0; n < 160; n++) {
+      unloaded.advance(0.05, false, 0);
+      drift += unloaded.side(0);
+    }
+    assert.ok(direction * drift > 5, "wind follows weather");
+  }
+  wind.value = 0;
+  for (let i = 0; i < 180; i++) unloaded.advance(0.05, false, 0);
+  assert.ok(Math.abs(unloaded.side(0)) < 0.0001);
+  assert.ok(Math.abs(copy.bridgeDeck(49, -82, H) - unloadedHeight) < 0.0001);
+  console.log(
+    "Moving floor, balance pose, pedestrian loading, crosswinds and damping passed.",
+  );
+  // The same state machine used by hero and every NPC must progress through
+  // stagger, reach, lock and smooth recovery even if the player stands still.
+  const { bridgeReaction } = await import("./src/bridgeBalance.js");
+  for(const sign of [-1,1]){
+    let reaction;
+    const phases=new Set();
+    for(let i=0;i<45;i++){
+      reaction=bridgeReaction(reaction,.033,true,.87,sign*.46,sign);
+      phases.add(reaction.phase);
+    }
+    assert.deepEqual([...phases],["stumble","reach","brace"]);
+    assert.equal(reaction.side,sign);
+    assert.ok(reaction.amount>.99&&Math.abs(reaction.lateral-sign*.79)<.01);
+    for(let i=0;i<80;i++){
+      reaction=bridgeReaction(reaction,.033,true,0,reaction.lateral,sign);
+      phases.add(reaction.phase);
+    }
+    assert.ok(phases.has("recover")&&phases.has("steady"),"settling deck releases and recovers");
+    assert.ok(reaction.amount<.012);
+    assert.ok(Math.abs(reaction.lateral-sign*.46)<.025,"returns to original footing");
+  }
+  console.log("Rope contact for both NPCs and player; both sides, phased stagger, brace and recovery passed.");
+  const dry = new Set(),
+    queue = [[64, -82]];
+  while (queue.length) {
+    const [x, z] = queue.pop(),
+      id = x + "," + z;
+    if (dry.has(id) || height(x, z) < 0) continue;
+    dry.add(id);
+    assert.ok(x > 48 && x < 97 && z < -47 && z > -117, "dry bypass at " + id);
+    queue.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+  }
+  console.log("Saved deck, isolated far bank and all four villagers passed.");
+  process.exit(0);
+}
 const shaft = new T.Group();
 scene.add(shaft);
 const shot = new T.Vector3(0, 0, -1);
@@ -191,7 +391,8 @@ for (let i = 0; i < 60; i++) {
       .getObjectByName("Nocked arrow")
       .localToWorld(new T.Vector3(0, 0, 0.385));
     assert.ok(grip.distanceTo(pos("hand_l")) < 0.1);
-    if(scene.getObjectByName("Nocked arrow").visible) assert.ok(nock.distanceTo(pos("hand_r")) < 0.115);
+    if (scene.getObjectByName("Nocked arrow").visible)
+      assert.ok(nock.distanceTo(pos("hand_r")) < 0.115);
   }
 }
 const anchor = pos("hand_r");
@@ -212,18 +413,39 @@ assert.equal(scene.getObjectByName("First person glove").visible, false);
 const countBeforeLook = data.arrows;
 const normalHead = hero.boneByName.head.getWorldQuaternion(new T.Quaternion());
 const savedCamera = camera.rotation.clone();
-ui.bowFreeLook = true; ui.bowLookBlend = 1; ui.bowLookYaw = 0.95; ui.bowLookPitch = -0.2; ui.aimYaw = 0; ui.aimPitch = 0;
+ui.bowFreeLook = true;
+ui.bowLookBlend = 1;
+ui.bowLookYaw = 0.95;
+ui.bowLookPitch = -0.2;
+ui.aimYaw = 0;
+ui.aimPitch = 0;
 camera.rotation.y = 0.95;
 step();
-assert.ok(normalHead.angleTo(hero.boneByName.head.getWorldQuaternion(new T.Quaternion())) > 0.45, "head must glance toward free look");
-assert.ok(rig.localToWorld(new T.Vector3(0, -0.066, 0)).distanceTo(pos("hand_l")) < 0.11, "bow grip stays attached during glance");
-mouse("mousedown", 0); mouse("mouseup", 0);
+assert.ok(
+  normalHead.angleTo(
+    hero.boneByName.head.getWorldQuaternion(new T.Quaternion()),
+  ) > 0.45,
+  "head must glance toward free look",
+);
+assert.ok(
+  rig.localToWorld(new T.Vector3(0, -0.066, 0)).distanceTo(pos("hand_l")) <
+    0.11,
+  "bow grip stays attached during glance",
+);
+mouse("mousedown", 0);
+mouse("mouseup", 0);
 for (let i = 0; i < 12; i++) step();
 assert.equal(data.arrows, countBeforeLook, "free look must not fire arrows");
-ui.bowFreeLook = false; ui.bowLookBlend = ui.bowLookYaw = ui.bowLookPitch = 0;
+ui.bowFreeLook = false;
+ui.bowLookBlend = ui.bowLookYaw = ui.bowLookPitch = 0;
 camera.rotation.copy(savedCamera);
 step();
-assert.ok(normalHead.angleTo(hero.boneByName.head.getWorldQuaternion(new T.Quaternion())) < 0.30, "glance returns toward aim");
+assert.ok(
+  normalHead.angleTo(
+    hero.boneByName.head.getWorldQuaternion(new T.Quaternion()),
+  ) < 0.3,
+  "glance returns toward aim",
+);
 ui.first = true;
 step();
 assert.equal(rig.parent, camera);
@@ -260,11 +482,18 @@ for (let i = 0; i < 13; i++) {
   key("G");
 }
 // Stone is required before the cabin and lodge upgrades.
-key("B");assert.equal(data.level,1);
-root.position.set(-4.6,20,-2.5);
-for(let i=0;i<7;i++){now+=91000;step();key("G");}
-assert.ok(data.stone>=21,"stone collection must work");
-root.position.set(0,20,0);step();key("B");
+key("B");
+assert.equal(data.level, 1);
+root.position.set(-4.6, 20, -2.5);
+for (let i = 0; i < 7; i++) {
+  now += 91000;
+  step();
+  key("G");
+}
+assert.ok(data.stone >= 21, "stone collection must work");
+root.position.set(0, 20, 0);
+step();
+key("B");
 assert.equal(data.level, 2);
 key("B");
 assert.equal(data.level, 3);
@@ -449,10 +678,37 @@ console.log(
 );
 
 // Cook harvested food at the persistent, player-built hearth.
-input.reset();frames(2);const beforeWood=data.wood,beforeStone=data.stone;
-act("T");frames(2);assert.ok(data.fire,"fire built");assert.equal(data.wood,beforeWood-3);assert.equal(data.stone,beforeStone-3);
-assert.ok(scene.getObjectByName("Campfire"));input.reset(data.fire.x,data.fire.z+1.3);frames(2);
-const raw=data.meat;act("K");frames(120);assert.equal(data.meat,raw-1);assert.equal(data.cooked,1);assert.equal(data.mealsCooked,1);
-ui.combat.health=60;act("N");frames(1);assert.equal(data.cooked,0);assert.equal(data.mealsEaten,1);assert.ok(ui.combat.health>=95);
-act("K");frames(8);input.reset(0,0);frames(100);assert.equal(data.meat,raw-1,"cancelled cooking must retain meat");
-console.log("Verified stone gathering and both base upgrade costs, campfire construction, timed cooking, health recovery and cancelled cooking.");
+input.reset();
+frames(2);
+const beforeWood = data.wood,
+  beforeStone = data.stone;
+act("T");
+frames(2);
+assert.ok(data.fire, "fire built");
+assert.equal(data.wood, beforeWood - 3);
+assert.equal(data.stone, beforeStone - 3);
+assert.ok(scene.getObjectByName("Campfire"));
+input.reset(data.fire.x, data.fire.z + 1.3);
+frames(2);
+const raw = data.meat;
+act("K");
+frames(120);
+assert.equal(data.meat, raw - 1);
+assert.equal(data.cooked, 1);
+assert.equal(data.mealsCooked, 1);
+ui.combat.health = 60;
+act("N");
+frames(1);
+assert.equal(data.cooked, 0);
+assert.equal(data.mealsEaten, 1);
+assert.ok(ui.combat.health >= 95);
+act("K");
+frames(8);
+input.reset(0, 0);
+frames(100);
+assert.equal(data.meat, raw - 1, "cancelled cooking must retain meat");
+console.log(
+  "Verified stone gathering and both base upgrade costs, campfire construction, timed cooking, health recovery and cancelled cooking.",
+);
+import { testVillagers } from "./villager-test.mjs";
+testVillagers(hero);

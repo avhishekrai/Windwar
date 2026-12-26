@@ -15,7 +15,7 @@ export function collectFires(world, hearth) {
   }
   if (hearth) add(hearth, 1, 0.55, 0.85);
   for (const torch of world.droppedTorches || []) {
-    if (torch.live && torch.hit)
+    if (torch.live && !torch.cold && torch.hit)
       add(
         torch.fire.position,
         T.MathUtils.smoothstep(torch.left, 0, 4),

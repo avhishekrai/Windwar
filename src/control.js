@@ -26,7 +26,7 @@ export function controls(hero, camera, world, canvas, ui) {
     swim = false,
     lookYaw = 0, lookPitch = 0, lookAz = 0, lookEl = 0, wasFree = false;
   hero.root.rotation.y = Math.PI;
-  const freeLook = () => !first && !ui.recovery && !ui.photo && !ui.paused && !ui.cinematic &&
+  const freeLook = () => !first && !ui.recovery && !ui.chore && !ui.photo && !ui.paused && !ui.cinematic &&
     (keys.has("AltLeft") || keys.has("AltRight"));
   function clearLook() {
     lookYaw = lookPitch = lookAz = lookEl = 0;
@@ -60,7 +60,7 @@ export function controls(hero, camera, world, canvas, ui) {
       !ui.recovery &&
       e.code === "KeyE" &&
       !ui.photo &&
-      (boat.aboard || boat.canBoard(p))
+      (boat.aboard || (!ui.patchBoat && boat.canBoard(p)))
     ) {
       e.stopImmediatePropagation();
       if (boat.aboard) {
@@ -128,6 +128,7 @@ export function controls(hero, camera, world, canvas, ui) {
     },
     update(dt) {
       ui.restorePose?.();
+      world.crossing?.advance(ui.photo?0:dt,grounded&&!swim&&!boat.aboard,Math.hypot(v.x,v.z));
       az = T.MathUtils.damp(az, yaw, 20, dt);
       el = T.MathUtils.damp(el, pitch, 20, dt);
       const looking = freeLook();
@@ -152,7 +153,7 @@ export function controls(hero, camera, world, canvas, ui) {
       ui.headLookPitch=T.MathUtils.damp(ui.headLookPitch||0,unarmed?T.MathUtils.clamp(-lookEl,-.38,.42):0,12,dt);
       const cameraAz = az + lookAz;
       const cameraEl = T.MathUtils.clamp(el + lookEl, -1.33, 1.38);
-      const job = ui.recovery,
+      const job = ui.recovery||ui.chore,
         down = (k) => keys.has(k),
         crouch = job ? job.crouch : down("ControlLeft") || down("ControlRight"),
         fast = !job && !ui.aim && (down("ShiftLeft") || down("ShiftRight"));
@@ -190,6 +191,7 @@ export function controls(hero, camera, world, canvas, ui) {
           dir.normalize();
         }
         if (ui.photo) dir.setScalar(0);
+        if(!job&&grounded&&!swim) speed *= world.crossing?.speed?.() ?? 1;
         for (let axis of ["x", "z"])
           v[axis] = T.MathUtils.damp(
             v[axis],
@@ -197,7 +199,7 @@ export function controls(hero, camera, world, canvas, ui) {
             grounded ? 15 : 6,
             dt,
           );
-        if (jump && grounded && !swim && !ui.photo && !job && jumpPrep<=0) {jumpPrep=jumpTimings.jump_prepare;landing=0;}
+        if (jump && grounded && !swim && !ui.photo && !job && jumpPrep<=0 && (world.crossing?.reaction?.()?.amount??0)<.55) {jumpPrep=jumpTimings.jump_prepare;landing=0;}
         jump = false;
         if(jumpPrep>0){
           if(!grounded||swim||ui.photo||ui.cinematic||job)jumpPrep=0;
@@ -215,11 +217,15 @@ export function controls(hero, camera, world, canvas, ui) {
                 p.x - boat.root.position.x,
                 p.z - boat.root.position.z,
               ) < 1.23) ||
-            (slope > 1.28 && h > old && p.y < h - 0.02) ||
+            (slope > 1.28 && world.bridgeDeck?.(p.x,p.z,p.y)==null && h > old && p.y < h - 0.02) ||
+            world.bridgeRail?.(p.x,p.y+.28,p.z,.29) ||
             world.blocked(p.x, p.y + 0.28, p.z, 0.29, crouch ? 0.91 : 1.47)
           )
             p[axis] = prev;
         }
+        if(grounded && world.crossing && Math.abs(beforeX-49)<11 &&
+           Math.abs((world.bridgeDeck(beforeX,beforeZ,p.y)??Infinity)-p.y)<.3)
+          p.z+=world.crossing.side(p.x-49)-world.crossing.side(beforeX-49);
         let floor = world.sample(p.x, p.z).h;
         floor = world.campFloor?.(p.x, p.z, floor) ?? floor;
         let level = waterLevel(p.x, p.z);
@@ -313,6 +319,7 @@ export function controls(hero, camera, world, canvas, ui) {
         if (grounded && !swim) plantFeet(hero,world,{dt,moving,clip});
         else clearFooting(hero);
         if(unarmed && !swim && !first) hero.applyLook?.(ui.headLookYaw,ui.headLookPitch);
+        world.crossing?.balance(ui.photo?0:dt,actualSpeed,grounded&&!swim,crouch);
       }
       player.value.copy(p);
       focus.copy(p);

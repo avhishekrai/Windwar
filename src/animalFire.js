@@ -26,6 +26,7 @@ export function* findShore(world, a) {
     const { h, slope } = world.sample(x, z);
     let point = null;
     if (
+      world.wildlifeAllowed?.(x,z)!==false &&
       slope < 0.78 &&
       h < 307 &&
       !world.blocked(x, h + 0.06, z, 0.43 * a.scale + 0.045, 1.48 * a.scale)

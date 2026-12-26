@@ -1,3 +1,4 @@
+import {ranges,forestSite,wolfHollow} from "./valleyMap.js";
 import { createBear } from "./bear.js";
 import { createWolf } from "./wolf.js";
 import { createDeer } from "./deer.js";
@@ -345,6 +346,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
     recordPart(current, partIndex++, m.jaw, piece.matrix, piece);
   }
   function safe(x, z) {
+    if(world.wildlifeAllowed?.(x,z)===false)return false;
     const { h, slope } = world.sample(x, z);
     return (
       h > waterLevel(x, z) + 0.34 &&
@@ -414,6 +416,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
         rabbit = type === 3,
         boar = type === 4;
       if (Math.hypot(p.x - x, p.z - z) > 86) return;
+      if(!world.faunaSites && !forestSite(x,z,world.sample(x,z).h))return;
       keep.add(id);
       if (groups.has(id)) return;
       const rand = random(seed),
@@ -489,18 +492,14 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
         if(saved.court&&saved.court.pair.every(j=>herd[j]))f.court={pair:saved.court.pair.map(j=>herd[j]),time:saved.court.time};
         if(saved.meal&&herd[saved.meal.carrier])f.meal={...saved.meal,carrier:herd[saved.meal.carrier]};
         sleeping.delete(id);
-      }else if(liveGame&&(id==="pine-pack"||id==="warren"||id==="oak"||id==="ridge"||id==="brush"||id==="honey"||rand()>.68)){
+      }else if(liveGame&&(id==="drum-pack"||id==="pine-pack"||id==="warren"||id==="oak"||id==="ridge"||id==="brush"||id==="honey"||rand()>.68)){
         newborn(herd,herd.find(a=>a.sex==="f")||herd[0],0,8+rand()*24);
       }
       habitat(herd);
       groups.set(id, herd);
     }
-    add("ridge", -2.8, -8.7, false, 10);
-    add("brush", 5.2, -5.8, true, 18);
-    add("warren", 11, -10, 3, 58);
-    add("oak", -12, 5, 4, 104);
-    add("pine-pack", -37, -20, 5, 827);
-    add("honey", 17, 16, 6, 135);
+    for(const site of world.faunaSites??ranges)add(...site);
+    if(world.storyPack)add("drum-pack",...wolfHollow,5,933);
     const i = Math.floor(p.x / 46),
       j = Math.floor(p.z / 46);
     for (let a = i - 2; a <= i + 2; a++)
@@ -509,7 +508,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
           rand = random(seed);
         const x = (a + 0.2 + 0.6 * rand()) * 46,
           z = (b + 0.2 + 0.6 * rand()) * 46;
-        if (Math.hypot(x, z) > 26) {
+        if (!world.faunaSites && Math.hypot(x, z) > 26) {
           const key = a + "," + b,
             choice = rand();
           add(
@@ -559,7 +558,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
       z: p.z,
       quiet,
       fast: state.fast && state.moving,
-      hp: combat?.active ? 1 : 0,
+      hp: combat?.active && world.wildlifeAllowed?.(p.x,p.z)!==false ? 1 : 0,
       strike: combat?.strike,
       threat: "",
     });
@@ -901,6 +900,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
       return;
     }
     const a = contact.animal;
+    if([...groups.values()].some(g=>Math.hypot(a.x-g.family.den.x,a.z-g.family.den.z)<9))world.denHit?.();
     impact(a, damage, dir, mesh, contact);
     if (a.kind >= 5) a.provoked = 10;
     for (const other of animals)

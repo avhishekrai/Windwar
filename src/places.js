@@ -1,3 +1,4 @@
+import {landmarks} from "./valleyMap.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { height, random, noise } from "./land.js";
@@ -6,13 +7,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {buildCity} from "./city.js";
 import {district,oldTown,oldLot} from "./district.js";
 const sites = [
-  ["Sunrise Ridge", 0, 0, 23],
+  ["Sunrise Ridge", 0, 0, 10],
+  ...landmarks,
   ["The Watch Gate", 18, -36, 9],
   ["Juniper Hollow", -64, -63, 11],
   ["Old Quarter", oldTown.x, oldTown.z, 60],
   ["Greyhaven", district.x, district.z, 75],
-  ["Alder Lake", 0, -234, 136],
   ["Whiteveil Falls", -155, -299, 44],
+  ["Alder Lake", 0, -234, 136],
   ["The Stone Span", 154, -110, 12],
   ["Windglass Summit", -2175, -1100, 65],
   ["Tern Island", 4750, -525, 80],
@@ -131,6 +133,7 @@ export function places(world, ui, photo) {
     )
       photo();
   });
+  visited=new Set([...visited].filter(name=>sites.some(s=>s[0]===name)));
   return (p, dt) => {
     let found = sites.find(([name, x, z, r]) => name==="Old Quarter"?oldLot(p.x,p.z):Math.hypot(p.x - x, p.z - z) < r);
     if (found !== active || !journal.textContent) {
@@ -148,7 +151,7 @@ export function places(world, ui, photo) {
         [...visited].join(" / ");
     }
     document.getElementById("location").textContent =
-      found?.[0] ??
+      found?.[0]==="The Broken Crossing"&&ui.campInfo?.().bridge?"Blue Thread Bridge":found?.[0] ??
       (p.y > 280
         ? "The High Divide"
         : Math.hypot(p.x, p.z) > 3920

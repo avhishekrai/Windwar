@@ -101,3 +101,17 @@ Append `?benchmark` to the development URL. Stay at spawn and leave the game unp
 This is a bounded procedural world with real-time approximations. The two-step sediment and talus model is local. The waterways use carved beds, a sloping stream and shared lake/ocean level. There is no watershed solver. Rock shelters and spans use overlapping rock meshes over a height field. There are no excavated tunnel networks. Nearby trees use curved tapered trunks, individual boughs, roots and layered foliage sprays. Distant trees use lighter crossed silhouettes. The detail radius ranges from 27 to 78 metres depending on quality. Tree and rock collision uses vertical radius and height tests, with approximate contacts at steep edges and overhangs. Swimming blends custom front crawl, treading and underwater clips baked on the existing skeleton. Hold Shift to swim faster. Hand entries trigger surface ripples. Collision still approximates a capsule.
 
 Sky scattering and moving clouds are analytic and layered. Mist uses distance fog. Reflections are planar and can update less frequently than the main view. Water blends against underlying terrain without full refractive ray tracing. The HDR composite uses a compact screen-space depth filter and highlight halo. Full volumetric light transport, screen-space reflections, photo depth of field, motion blur, butterflies and falling leaf simulations are not included. Visual quality, performance, collisions across all sites and every weather transition have not been exhaustively validated.
+
+## Village livestock
+
+The game uses [Cow by Josué Boisvert](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001), [Boer Goat by iRahulRajput](https://sketchfab.com/3d-models/boer-goat-3d-model-free-d9a3eea388624b6cb6455ddee8866104) and [Chickens by 69.ash.lucas.69](https://sketchfab.com/3d-models/chickens-0b9e0fa4f17e4ebcbddbe7ff44cad963), all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures and geometry were repacked with prepare-farm.mjs. The game adds skeletons, movement and behaviour.
+
+
+## Kirati village shrine
+
+The village has an open stone courtyard and a natural stone altar (Than/Lung), alongside a separate carved Ban Jhakri memorial. Local NPCs visit, join their hands, bow and depart during daylight. This is a fictional village design, not a documented sequence of sacred rites or a claim that all Kirat peoples worship an idol. Rai nature and ancestor traditions and formless deities are described by [NFDIN](https://nfdin.gov.np/pages/rai/); the open Than and stone altar are discussed by [Prakash Rai](https://doi.org/10.3126/litstud.v34i01.39537). The forest teacher sculpture draws on [Uttam Paudel’s research on Banjhakri](https://doi.org/10.3126/nc.v18i1.78281), a figure in the wider Himalayan folklore. Consult local culture-bearers before recreating specific living rituals.
+
+
+## Bridge balance reactions
+
+When the repaired bridge sways, characters automatically stagger, counterstep toward the nearest rail, reach, grip the actual moving rope, brace and recover. The response uses measured deck motion and two-bone hand IK; the other arm remains free for balance. Existing repair/crossing missions, deck dynamics and user character model are preserved. A held rope reduces movement speed and suppresses jumping until balance returns.

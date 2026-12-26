@@ -71,6 +71,7 @@ export function precipitation(world,hero,q) {
   const depth=aboard?0:Math.max(0,waterLevel(p.x,p.z)-p.y);
   Object.assign(wet,updateSoak(wet,intensity,depth,state.swim,dt,covered));
   const targetHeight=state.swim?1.85:Math.min(1.6,depth+.12);
+  if(world.drying&&!state.swim){wet.body*=Math.exp(-dt);wet.bottom*=Math.exp(-dt)}
   wet.height=T.MathUtils.damp(wet.height,targetHeight,targetHeight>wet.height?4:.065,dt);
   hero.visual?.setWetness(wet.body,wet.bottom,wet.height,t);
   const count=Math.floor(n*intensity), gust=.45+Math.sin(t*.73)*.20+Math.sin(t*.23)*.34;

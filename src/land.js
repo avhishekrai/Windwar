@@ -1,4 +1,4 @@
-﻿import {district,oldTown} from "./district.js";
+import { district, oldTown } from "./district.js";
 export const seed = 47391,
   tile = 160;
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -37,12 +37,13 @@ export function noise(x, z, s = 1) {
   );
 }
 export function trail(z) {
-  return (
+  const original =
     1.08 +
     2.9 * Math.sin(-z * 0.21) +
     6 * Math.sin(-z * 0.064) +
-    smooth(40, 170, -z) * 230
-  );
+    smooth(40, 170, -z) * 230;
+  const route = 2 + 1.5 * smooth(-12, -20, z) + 14.5 * smooth(-26, -35, z);
+  return mix(original, route, smooth(1, -8, z) * smooth(-65, -39, z));
 }
 export function river(z) {
   return (
@@ -57,6 +58,7 @@ export function waterLevel(x, z) {
     ? 57.6 - (z + 352) * 0.085
     : 0;
 }
+export const crossingHeight = 16.4;
 export function height(x, z) {
   const u = x + noise(x, z, 340) * 65,
     v = z + noise(z, x, 275) * 51;
@@ -112,15 +114,77 @@ export function height(x, z) {
   const coast = smooth(3550, 4380, Math.hypot(x, z) + noise(x, z, 490) * 480);
   h = mix(h, -28 + noise(x, z, 249) * 74 + noise(x, z, 70) * 9, coast);
   // Keep the lake bed below the approach, then grade the beach into town.
-  const dx=Math.abs(x-district.x), dz=z-district.z;
-  const grade=smooth(95,59,dx)*smooth(-105,-59,dz)*smooth(101,82,dz);
-  const quay=district.y-7*smooth(59,84,dz);
-  const west=smooth(-129,-88,x-oldTown.x)*smooth(99,60,x-oldTown.x)
-    *smooth(-154,-114,z-oldTown.z)*smooth(103,86,z-oldTown.z);
-  const landing=oldTown.y-7*smooth(65,89,z-oldTown.z);
-  return mix(mix(
-    h + (noise(x, z, 9) * 0.88 + noise(x, z, 3) * 0.29) * (0.6 + outer * 5), quay, grade
-  ),landing,west);
+  const dx = Math.abs(x - district.x),
+    dz = z - district.z;
+  const grade =
+    smooth(95, 59, dx) * smooth(-105, -59, dz) * smooth(101, 82, dz);
+  const quay = district.y - 7 * smooth(59, 84, dz);
+  const west =
+    smooth(-129, -88, x - oldTown.x) *
+    smooth(99, 60, x - oldTown.x) *
+    smooth(-154, -114, z - oldTown.z) *
+    smooth(103, 86, z - oldTown.z);
+  const landing = oldTown.y - 7 * smooth(65, 89, z - oldTown.z);
+  const ground = villageGround(
+    x,
+    z,
+    mix(
+      mix(
+        h + (noise(x, z, 9) * 0.88 + noise(x, z, 3) * 0.29) * (0.6 + outer * 5),
+        quay,
+        grade,
+      ),
+      landing,
+      west,
+    ),
+  );
+  if (x < 10 || x > 111 || z < -127 || z > -36) return ground;
+  const along = Math.abs(z + 82);
+  // A sheer river-cut spur. A second channel separates the far terrace
+  // from the surrounding hillside even at its upstream end.
+  const blend =
+    smooth(10, 31, x) *
+    smooth(111, 96, x) *
+    smooth(-127, -112, z) *
+    smooth(-41, mix(-66,-55,smooth(29,49,x)),z);
+  if (!blend) return ground;
+  const rough = noise(x, z, 6) * smooth(4, 17, along);
+  const edge = Math.min(x - 58, 86 - x, z + 108, -59 - z) + rough * 2;
+  const terrace =
+    crossingHeight + smooth(6, 17, along) * (0.8 + noise(x, z, 12) * 1.6);
+  const water = -4.8 + rough;
+  const east = mix(water, terrace, smooth(-4, 0.2, edge));
+  const bankTop = mix(water, crossingHeight, smooth(44, 39, x + rough * 2));
+  return mix(ground, Math.max(east, bankTop), blend);
+}
+// Grade the whole courtyard, including both gates. Feather the outer
+// edges into the original hillside beyond the house and field footprints.
+export const benches = [
+  [-52, -53, 22],
+  [-73, -52, 24],
+  [-216, -236, 4],
+  [-224, -269, 14],
+  [-247, -236, 17.5],
+  [-219, -191, 12],
+  [-183, -154, 10.5],
+];
+export function villageGround(x, z, base) {
+  if (x > 60 || x < -268 || z > 6 || z < -286) return base;
+  if (x > -42 && z > -83) {
+    const edge =
+      smooth(-41, -11, x) *
+      smooth(59, 24, x) *
+      smooth(-82, -40, z) *
+      smooth(6, -7, z);
+    base = mix(base, 30.5, edge);
+  }
+  for (const [cx, cz, y] of benches) {
+    const dx = Math.abs(x - cx - 1.5),
+      dz = Math.abs(z - cz - 1.5);
+    if (dx < 15 && dz < 13)
+      base = mix(base, y, smooth(15, 6.5, dx) * smooth(13, 5, dz));
+  }
+  return base;
 }
 export function climate(x, z, h) {
   return [
@@ -133,6 +197,7 @@ export function surface(x, z, h, slope) {
     path =
       (1 - smooth(0.72, 1.52, Math.abs(x - trail(z)) + noise(x, z, 4) * 0.5)) *
       smooth(-450, -200, z);
+  if (x > 36 && x < 97 && z < -54 && z > -115) path = 0;
   let stone = smooth(0.31, 0.71, slope + noise(x, z, 16) * 0.21),
     snow = smooth(0.38, 0.04, temp + Math.min(1, slope) * 0.19);
 

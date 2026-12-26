@@ -366,3 +366,8 @@ select {
 /* Keep the active danger warning clear of the expedition journal. */
 #vitals { left:auto; right:3.6%; top:auto; bottom:16%; z-index:2; }
 @media(max-width:720px){#vitals{bottom:29%;max-width:41vw;}}
+
+#mission-log{white-space:pre-line;line-height:1.45;max-height:46vh;overflow:auto;z-index:8;background:#0f201fee}
+#mission-toast{max-width:min(600px,75vw);white-space:normal;line-height:1.5;letter-spacing:.04em;text-transform:none}
+#cinematic-line{max-width:720px;margin:auto;line-height:1.55;text-shadow:0 2px 7px #000}
+#cinematic-subtitle{line-height:1.8;letter-spacing:.16em}

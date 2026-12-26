@@ -36,9 +36,12 @@ export function groundTorches(world, stick, hot) {
     pool.push(item);
     return item;
   }
-  function launch(forward) {
+  function launch(forward,cold=false) {
     const a = pool.find((v) => !v.live) ?? allocate();
     a.body.visible = a.fire.visible = a.live = true;
+    a.cold=cold;
+    a.fire.visible=!cold;
+    a.wick.emissiveIntensity=cold?0:1.7;
     a.body.position.copy(stick.position);
     a.body.quaternion.copy(stick.quaternion);
     a.dir.copy(up).applyQuaternion(stick.quaternion);
@@ -139,6 +142,7 @@ export function groundTorches(world, stick, hot) {
         a.body.visible = a.fire.visible = a.live = false;
         continue;
       }
+      if(a.cold)continue;
       const heat = T.MathUtils.smoothstep(a.left, 0, 4);
       a.fire.position.copy(a.body.position).addScaledVector(a.dir, 0.46);
       if (a.hit && !a.seeded) {

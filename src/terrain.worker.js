@@ -1,4 +1,5 @@
-﻿import {cityLot} from "./district.js";
+import { jungle, clearing } from "./valleyMap.js";
+import { cityLot } from "./district.js";
 import {
   height,
   tile,
@@ -102,7 +103,10 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
           get(k + stride) * (1 - f);
     const slope = Math.hypot(norm[k * 3], norm[k * 3 + 2]);
     if (
-      cityLot(x,z) || h < 1 ||
+      cityLot(x, z) ||
+      clearing(x, z) ||
+      (Math.abs(z+82)<4 && Math.abs(x-49)<20) || (z< -39&&z> -82&&Math.abs(x-(20+(-z-39)*.25))<4) ||
+      h < 1 ||
       h > 415 ||
       Math.hypot(x, z) < 9 ||
       Math.abs(x - trail(z)) < 2.2 ||
@@ -116,12 +120,15 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
         rocks.push([x, h, z, 0.18 + v ** 4 * (1.47 + 1.35 * slope), r * 6]);
       continue;
     }
+    const canopy = jungle(x, z);
     if (
       slope > 0.92 ||
       r >
-        smooth(0.17, 0.63, layers[k * 4] + noise(x, z, 41) * 0.6) *
-          smooth(409, 245, h) *
-          0.64 ||
+        Math.max(
+          0.94 * canopy,
+          0.64 * smooth(0.17, 0.63, layers[k * 4] + noise(x, z, 41) * 0.6),
+        ) *
+          smooth(409, 245, h) ||
       (Math.abs(x) < 27 && z > -73 && z < 9)
     )
       continue;
@@ -129,27 +136,31 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
       x,
       h,
       z,
-      4 + u * 11 + v * 2,
+      4 + u * 11 + v * 2 + canopy * 4,
       v * 6,
-      w < 0.035
-        ? 4
-        : w < 0.16 && h < 130
+      canopy > 0.5 && w < 0.73
+        ? w < 0.37
           ? 2
-          : w < 0.31 && h < 155
-            ? 3
-            : v > 0.5
-              ? 1
-              : 0,
+          : 3
+        : w < 0.035
+          ? 4
+          : w < 0.16 && h < 130
+            ? 2
+            : w < 0.31 && h < 155
+              ? 3
+              : v > 0.5
+                ? 1
+                : 0,
     ]);
   }
   if (l === 0)
     for (const [x, z, h, a, t] of [
       [-7.95, -6, 14, 1.3, 0],
       [-10.3, -9, 13, 2, 1],
-      [9, -8, 17, 0.25, 1],
-      [12, -12, 14, 2, 0],
+      [12, -5, 17, 0.25, 1],
+      [22, -9, 14, 2, 0],
       [-16, -21, 12, 0.54, 0],
-      [20, -25, 11, 1.6, 1],
+      [25, -25, 11, 1.6, 1],
       [-14, -12, 9, 1, 3],
     ])
       if (Math.floor(x / tile) === i && Math.floor(z / tile) === j)

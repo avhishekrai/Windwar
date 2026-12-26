@@ -22,6 +22,7 @@ export function makeTorch(
   ownsTorch,
   world,
   onRelease,
+  hasWood = () => false,
 ) {
   const stick = new T.Group(),
     fire = new T.Group();
@@ -57,6 +58,10 @@ export function makeTorch(
       0.38 + i * 0.029,
       i > 2 ? hot : cord,
     ).rotation.z = i % 2 ? 0.14 : -0.16;
+  const spare = stick.children[0].clone();
+  spare.name = "Belt firewood";
+  spare.visible = false;
+  scene.add(spare);
   const dropped = groundTorches(world, stick, hot);
   const flames = makeFlames(fire);
   fire.scale.setScalar(0.35);
@@ -104,6 +109,7 @@ export function makeTorch(
     stage = "away",
     age = 0,
     queued = false,
+    snuff = false,
     released = false;
   const enter = (name) => {
     stage = name;
@@ -196,11 +202,11 @@ export function makeTorch(
     }
     stick.quaternion.setFromUnitVectors(up, axis);
     if (!released && age >= 0.51) {
-      dropped.launch(forward);
+      dropped.launch(forward, snuff);
       released = true;
       active = false;
       queued = false;
-      onRelease();
+      onRelease(snuff);
       dropped.update(0, hero.root.position);
     }
   }
@@ -208,6 +214,7 @@ export function makeTorch(
     t += dt;
     dropped.update(dt, hero.root.position);
     striker.visible = false;
+    spare.visible = false;
     if (state.swim) active = queued = false;
     const blocked =
       busy ||
@@ -225,13 +232,36 @@ export function makeTorch(
     }
     if (active && stage === "away") enter("draw");
     if (queued && stage === "carry" && age >= 0.42) {
-      enter("throw");
+      enter(snuff ? "snuff" : "throw");
       released = false;
     }
     age += dt;
+    if (stage === "snuff" && age >= 0.8) enter("throw");
     if (stage === "draw" && age >= 0.74) enter("strike");
     if (stage === "strike" && age >= motion.duration) enter("carry");
     const first = ui.first || !hero.root.visible;
+    // Leave the spare in its loop through the throw and hand it off at the hip.
+    spare.visible = !first && hasWood() && stage !== "away";
+    if (spare.visible) {
+      spare.position
+        .set(-0.29 - 0.045 * liftSpare(), 1.075, -0.135)
+        .applyQuaternion(hero.root.quaternion)
+        .add(hero.root.position);
+      spare.quaternion.setFromUnitVectors(
+        up,
+        axis
+          .set(-0.16, 1, -0.32)
+          .normalize()
+          .applyQuaternion(hero.root.quaternion),
+      );
+    }
+    function liftSpare() {
+      return stage === "throw"
+        ? 1 - ease(age, 0.5, 0.99)
+        : stage === "draw"
+          ? ease(age, 0, 0.5)
+          : 1;
+    }
     if (stage === "throw") {
       toss(first);
       if (released) {
@@ -245,34 +275,55 @@ export function makeTorch(
       lighting = stage === "strike";
     const reach = drawing ? ease(age, 0, 0.29) : 1;
     const lift = drawing ? ease(age, 0.29, 0.74) : 1;
-    const heat = lighting
-      ? ease(age, 2.15, 2.65)
-      : stage === "carry" || stage === "throw"
-        ? 1
-        : 0;
+    const heat =
+      stage === "snuff"
+        ? 1 - ease(age, 0.06, 0.53)
+        : stage === "throw" && snuff
+          ? 0
+          : lighting
+            ? ease(age, 2.15, 2.65)
+            : stage === "carry" || stage === "throw"
+              ? 1
+              : 0;
     const touch = lighting
       ? ease(age, 1.05, 1.55) * (1 - ease(age, 2.19, 2.57))
       : 0;
-    stick.visible = stage !== "away" || (!first && ownsTorch());
+    stick.visible = stage !== "away" || (!first && (ownsTorch() || hasWood()));
     fire.visible = heat > 0;
     hot.emissiveIntensity = 0;
     light.intensity = 0;
     if (!stick.visible) return;
+    // Keep the next raw shaft tucked at the belt. Bind the wick during the draw.
+    const bound =
+      stage === "away"
+        ? !ownsTorch()
+          ? 0
+          : 1
+        : drawing
+          ? ease(age, 0.25, 0.7)
+          : 1;
+    for (let i = 1; i < stick.children.length; i++)
+      stick.children[i].scale.setScalar(Math.max(0.001, bound));
     const sway =
       (state.moving ? 0.035 : 0.009) * Math.sin(t * (state.fast ? 11 : 7));
     hip
       .set(-0.29, 0.94, -0.09)
       .applyQuaternion(hero.root.quaternion)
       .add(hero.root.position);
+    const dip = stage === "snuff" ? Math.sin((Math.PI * age) / 0.8) : 0;
     if (stage !== "throw") {
       if (first) {
         target.set(
           0.46 - 0.62 * touch,
-          -1.28 + 0.67 * lift + sway + 0.32 * touch,
+          -1.28 - 0.24 * dip + 0.67 * lift + sway + 0.32 * touch,
           -0.86,
         );
         axis
-          .set(0.09 + 0.82 * touch, 1 - 0.42 * touch, -0.18)
+          .set(
+            0.09 + 0.82 * touch,
+            1 - 0.42 * touch - 0.85 * dip,
+            -0.18 - 0.7 * dip,
+          )
           .normalize()
           .applyQuaternion(camera.quaternion);
         stick.position
@@ -291,13 +342,17 @@ export function makeTorch(
         upLocal
           .set(-0.16, 1, -0.32)
           .lerp(
-            axis.set(-0.14 + 0.035 * Math.sin(t * 2.4), 1, 0.13 + sway),
+            axis.set(
+              -0.14 + 0.035 * Math.sin(t * 2.4),
+              1 - 0.85 * dip,
+              0.13 + sway + 0.9 * dip,
+            ),
             lift,
           )
           .normalize()
           .applyQuaternion(rot);
         high
-          .set(-0.28, -0.11 + sway, 0.43)
+          .set(-0.28, -0.11 + sway - 0.34 * dip, 0.43)
           .applyQuaternion(rot)
           .add(bones.upperarm_r.getWorldPosition(new T.Vector3()));
         target.copy(hip).lerp(high, lift);
@@ -374,20 +429,23 @@ export function makeTorch(
       return active;
     },
     get status() {
-      return stage === "strike"
-        ? "Lighting torch…"
-        : stage === "draw"
-          ? "Drawing torch…"
-          : stage === "throw" || queued
-            ? "Throwing torch…"
-            : stage === "carry"
-              ? "Torch lit"
-              : "Torch";
+      return stage === "snuff"
+        ? "Putting out torch…"
+        : stage === "strike"
+          ? "Lighting torch…"
+          : stage === "draw"
+            ? "Drawing torch…"
+            : stage === "snuff" || stage === "throw" || queued
+              ? "Throwing torch…"
+              : stage === "carry"
+                ? "Torch lit"
+                : "Torch";
     },
     get throwing() {
-      return stage === "throw" || queued;
+      return stage === "snuff" || stage === "throw" || queued;
     },
-    toggle() {
+    toggle(safe = false) {
+      snuff = active && safe;
       if (active) queued = true;
       else active = true;
     },

@@ -1,8 +1,11 @@
+import {loadFarm} from "./farmRig.js";
+import {farm} from "./farm.js";
 import { loadBear } from "./bear.js";
 import {exportProgress,importProgress} from "./saveTransfer.js";
 import { loadRealisticTrees } from "./realisticTrees.js";
 import { resolutionController,resolutionLimits,renderGovernor,nativeRatio } from "./performance.js";
-import { expedition, missions } from "./campaign.js";
+import { expedition, missions } from "./kirat.js";
+import {valley} from "./valley.js";
 import { createDirector } from "./cinematics.js";
 import { loadWolf } from "./wolf.js";
 import { loadDeer } from "./deer.js";
@@ -26,6 +29,8 @@ import { atmosphere } from "./sky.js";
 import { waters } from "./water.js";
 import { clock, player as playerUniform } from "./material.js";
 const player = playerUniform.value;
+const shrineReview = location.hash === "#shrine-preview";
+const bridgeReview = location.hash === "#bridge-preview";
 const reviewCharacter = location.hash === "#character-preview" || location.hash.startsWith("#character-portrait");
 const elements = new Map();
 const $ = (id) => { if(!elements.has(id)) elements.set(id, document.getElementById(id)); return elements.get(id); };
@@ -88,12 +93,13 @@ let warming = true;
 function warmTerrain(){ if(!warming)return; world.update(0,0); requestAnimationFrame(warmTerrain); }
 requestAnimationFrame(warmTerrain);
 import {loadOldTown} from "./oldTown.js";
-const [hero, bearBank, wolfBank, deerBank, boarBank] = await Promise.all([
+const [hero, bearBank, wolfBank, deerBank, boarBank, stock] = await Promise.all([
   loadHero(),
   loadBear(),
   loadWolf(),
   loadDeer(),
   loadBoar(),
+  loadFarm(),
   texturesReady,
   loadRealisticTrees(),
   loadOldTown(world),
@@ -123,14 +129,38 @@ const survival = camp(
   fauna(world, bearBank, wolfBank, deerBank, boarBank),
   canvas,
 );
-const campaign = expedition(localStorage);
-ui.missionGather = (n,type) => campaign.gather(n,type);
+const campaign = expedition(localStorage,ui);
+world.farm=farm(world,stock);
+const valleyUpdate=valley(world,ui,audio,hero);
+// Explicit review-only viewpoints; normal spawn and movement are unchanged.
+if(shrineReview) controller.reset(-0.5,-31,0);
+if(bridgeReview && ui.campInfo().bridge){controller.reset(49,-82,Math.PI/2);hero.root.position.y=world.bridgeDeck(49,-82,Infinity);player.copy(hero.root.position);hero.root.rotation.y=Math.PI/2;}
+world.denHit=()=>{campaign.disturb();journal()};
+ui.drum=audio.drum;
+let journalPage=0;
+function journal(){
+ const s=campaign.state,log=$("mission-log");
+ const pages=[missions.map((m,i)=>(i<s.stage?"✓ ":i===s.stage?"› ":"○ ")+(i+1)+"  "+m.title).join("\n"),...missions.slice(0,s.stage).map(m=>m.title+"\n\n"+m.lines.join("\n\n")),...s.notes];
+ pages.push("About this story\n\nThis valley and its families are fictional. The four communities have their own histories and living traditions. The encounters with Ban Jhākri belong to Kiran’s story.");
+ if(s.rescue!==null)pages.push(s.rescue?"Dhanraj helped carry the seed grain home.":"Maya sent a search party for Dhanraj.");
+ journalPage=(journalPage+pages.length)%pages.length;
+ const header=document.createElement("b");header.textContent="ANCESTOR’S JOURNAL   ·   Respect "+s.respect;
+ log.replaceChildren(header,"\nपुर्खाको बाटो  ·  "+(journalPage+1)+" / "+pages.length+"   [  ]  turn pages\n\n"+pages[journalPage]);
+}
+
 const director = createDirector(world,camera,hero,ui,controller,{panel:$("cinematic"),title:$("cinematic-title"),subtitle:$("cinematic-subtitle"),line:$("cinematic-line")},show);
 let missionStage=-1,toastTime=0,missionRefresh=0;
 function updateMission(dt,state){
   if(!ui.cinematic && !ui.photo){
-    const result=campaign.update(dt,player,boat,ui.campInfo());
-    if(result){$("mission-toast").textContent="CHAPTER COMPLETE  |  "+result.mission.title;$("mission-toast").hidden=false;toastTime=3.5; if(result.mission.scene) director.start(result.mission.scene);}
+    ui.moving=state.moving;const result=campaign.update(dt,player,boat,ui.campInfo());
+    if(result){
+      missionRefresh=0;journal();
+      if(result.complete){
+        $("mission-toast").hidden=true;toastTime=0;
+        $("mission-log").hidden=true;
+        const m=result.mission;const lines=m.id==="storm"?[campaign.state.rescue?"Maya • Dhanraj is safe. He carried the seed grain up the hill.":"Maya • I sent a search party back for Dhanraj.", "Aama • Smoke at the high shelter! That’s his fire. Go at first light, Kiran."]:m.lines;director.start({title:m.title,subtitle:m.id==="dance"?"UDHAULI   /   HARKA BAJE":"ECHOES OF KIRAT   /   "+(campaign.state.stage)+" OF 12",lines,range:7,duration:m.id==="dance"?17:10,finale:m.id==="dance"});
+      }else if(result.note){$("mission-toast").textContent=result.note;$("mission-toast").hidden=false;toastTime=7}
+    }
     if(toastTime>0){toastTime-=dt;if(toastTime<=0)$("mission-toast").hidden=true;}
   }
   const stage=campaign.state.stage;
@@ -143,7 +173,10 @@ function updateMission(dt,state){
   $("mission-bar").style.width=Math.round(objective.progress*100)+"%";
   $("mission-nav").hidden=!objective.target;
   if(objective.target){const dx=objective.target[0]-player.x,dz=objective.target[1]-player.z;const a=state.az;const rx=Math.cos(a)*dx-Math.sin(a)*dz,rz=Math.sin(a)*dx+Math.cos(a)*dz;$("mission-arrow").style.setProperty("--mission-turn",Math.atan2(rx,-rz)+"rad");$("mission-distance").textContent=Math.round(objective.distance)+" m";}
-  if(missionStage!==stage){missionStage=stage;const log=$("mission-log");log.replaceChildren();const header=document.createElement("b");header.textContent="EXPEDITION JOURNAL  ["+campaign.state.completed.length+"/"+missions.length+"]";log.append(header);missions.forEach((m,i)=>{const row=document.createElement("div");row.textContent=(campaign.state.completed.includes(m.id)?"\u2713 ":i===stage?"\u25b8 ":"\u25cb ")+(i+1)+". "+m.title;row.style.opacity=i!==stage&&!campaign.state.completed.includes(m.id)?".48":"1";log.append(row);});}
+  if(missionStage!==stage){
+    missionStage=stage;journal();
+    $("mission-kicker").firstChild.textContent=stage<4?"I · RETURN TO THE HILLS ":stage<8?"II · SECRETS OF THE FOREST ":stage<12?"III · THE FOREST REMEMBERS ":"ECHOES OF KIRAT ";
+  }
 }
 const test =
   import.meta.env.DEV && location.search === "?benchmark"
@@ -235,7 +268,16 @@ document.onpointerlockchange = () => {
 addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if(ui.cinematic){if(e.code==="Enter"||e.code==="Escape"){e.preventDefault();director.stop();}return;}
-  if(e.code==="KeyJ"&&!ui.paused&&!ui.photo)$("mission-log").hidden=!$("mission-log").hidden;
+  if(!ui.paused&&!ui.photo){
+    if(!ui.chore&&(e.code==="KeyY"||e.code==="KeyX")){
+      const o=campaign.objective(player,boat,ui.campInfo());
+      const reply=e.code==="KeyY"&&ui.converse?.(campaign.state,o);
+      if(reply){$("mission-toast").textContent=reply;$("mission-toast").hidden=false;toastTime=5;}
+      else campaign.act(e.code);
+    }
+    if(!$("mission-log").hidden&&["BracketLeft","BracketRight"].includes(e.code)){journalPage+=e.code==="BracketRight"?1:-1;journal()}
+  }
+  if(e.code==="KeyJ"&&!ui.paused&&!ui.photo){journalPage=0;journal();$("mission-log").hidden=!$("mission-log").hidden;}
   if (e.code === "Escape" && !ui.paused && !document.pointerLockElement) {
     e.preventDefault();
     pause(true);
@@ -290,6 +332,13 @@ function frame(now) {
     hero.root.visible=true;
     camera.updateMatrixWorld(true);
   }
+  if(shrineReview && !ui.cinematic){
+    camera.position.set(-0.65,32.9,-30.75);camera.lookAt(-1.4,31.6,-38.1);camera.updateMatrixWorld(true);
+  }
+  if(bridgeReview && !ui.cinematic && ui.campInfo().bridge){
+    const p=hero.root.position;camera.position.set(p.x-2.6,p.y+2.45,p.z+3.5);camera.lookAt(p.x,p.y+1,p.z);camera.updateMatrixWorld(true);
+    const reaction=world.crossing.reaction?.();canvas.dataset.bridgePhase=reaction?.phase||"steady";
+  }
   $("freelook").hidden = !state.freeLook;
   let target = [
     Math.pow(0.5 - 0.5 * Math.cos(clock.value * 0.013), 2),
@@ -300,6 +349,17 @@ function frame(now) {
     0.86,
     1,
   ][$("weather").selectedIndex];
+  if(bridgeReview)target=1;
+  const story=campaign.state;
+  world.storyPack=story.stage===4;ui.patchBoat=story.step==="repair";
+  if(!test&&!reviewCharacter){
+    if(story.stage===4){hour=17.85;target=.65}
+    if(story.stage===5)target=.86;
+    if(story.stage===9){target=1;hour=18.5}
+    if(story.step==="harka")hour=7;
+    if(story.step==="escort"&&hour>=18){controller.reset(-72,-48);ui.restartEscort=true;hour=7;}
+    if(story.stage===11){hour=16.4;target=.08}
+  }
   const refreshShadows=!!test || !ready || shadowFrame++ % ([4,3,3,2][q]+governor.level*(q===3?2:1)) === 0;
   let { day, weather } = sky.update(
     hour,
@@ -319,9 +379,14 @@ function frame(now) {
   if (boat.aboard)
     $("prompt").textContent =
       "W / S   Row both     ·     A / D   Steer with oars     ·     E   Leave boat";
-  else if (boat.canBoard(player)) $("prompt").textContent = "E   Board rowboat";
+  else if (boat.canBoard(player)) $("prompt").textContent = ui.patchBoat?"Y   Patch rowboat":"E   Board rowboat";
   survival(ui.photo ? 0 : dt, state, day);
   if(ready && !test) updateMission(dt,state);
+  if(!test&&!reviewCharacter)valleyUpdate(ui.photo?0:dt,player,campaign.state,campaign.objective(player,boat,ui.campInfo()),weather,hour);
+  if(!ui.cinematic&&!ui.photo&&!ui.boat.aboard){
+    const prompt=[ui.bridgeHint,ui.doorHint,ui.farmHint,ui.chore?"":ui.talkPrompt].filter(Boolean).join("   ·   ");
+    if(prompt)$("prompt").textContent=prompt;
+  }
   flash = nature(player, state, day, weather, dt);
   if (!ready && world.map.size < Math.min(world.wanted.size, 110)) {
     requestAnimationFrame(frame);

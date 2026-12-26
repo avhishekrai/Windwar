@@ -81,6 +81,13 @@ export function soundscape(slider) {
     }
   }
   return {
+    drum(){
+      if(!ctx)return;
+      const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+      o.frequency.setValueAtTime(148,t);o.frequency.exponentialRampToValueAtTime(65,t+.13);
+      g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);
+      o.connect(g).connect(master);o.start();o.stop(t+1.65);
+    },
     animal(...args){wildlife?.animal(...args);},
     pause(value) {
       if (ctx) value ? ctx.suspend() : ctx.resume();

@@ -19,6 +19,7 @@ const offset = (a, t, d) => ({
   z: a.z + Math.sin(t) * d,
 });
 function open(world, a, x, z, extra = 0) {
+  if(world.wildlifeAllowed?.(x,z,extra)===false)return false;
   const { h, slope } = world.sample(x, z);
   return (
     h > waterLevel(x, z) + (a.wading ? -Math.max(.32,.31*a.scale+.23) : .15) &&

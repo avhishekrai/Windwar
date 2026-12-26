@@ -44,6 +44,12 @@ function modelURI(raw) {
   }
   return "data:model/gltf-binary;base64," + raw.toString("base64");
 }
+for(const name of ["farm-cow.glb","farm-goat.glb","farm-chickens.glb"]){
+ const bytes=readFileSync("dist/"+name);
+ assert.ok(bytes.equals(readFileSync("public/"+name)));
+ assert.ok(source.includes("/"+name));
+ source=source.replaceAll("/"+name,()=>modelURI(bytes));
+}
 const streetName="old-quarter.glb";
 const streetPath=readdirSync("dist/assets").find(n=>n.startsWith("old-quarter-")&&n.endsWith(".glb"));
 assert.ok(streetPath);
@@ -104,7 +110,7 @@ const mainCharacter=readFileSync("dist/main-character.bin");
 assert.ok(mainCharacter.equals(readFileSync("public/main-character.bin")));
 assert.ok(source.includes("/main-character.bin"));
 source=source.replaceAll("/main-character.bin",()=>modelURI(mainCharacter));
-for(const name of ["main-character-body.jpg","main-character-head.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
+for(const name of ["main-character-body.jpg","main-character-head.jpg","kirat-faces.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
 const wildlifeAudio=JSON.parse(readFileSync("wildlife-audio.json","utf8"));
 for(const {file,sha256} of wildlifeAudio){
  const asset=readFileSync("dist/wildlife-audio/"+file);

@@ -322,12 +322,13 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
         if (h < 1 || slope > 0.83 || h > 380) continue;
         let f = noise(x, z, 3),
           b = Math.abs(x - trail(z)) + f * 0.73;
+        if (Math.abs(z+82)<1.65 && Math.abs(x-49)<35) continue;
         if (b < 0.99) {
           if (i % 19 === 0)
             stones.push([x, h, z, 0.012 + r() * 0.033, a, 0.053, 0.049]);
           continue;
         }
-        if (i === 0 && b > 2.1 && noise(x, z, 124) > 0.09) {
+        if (!(x>-10 && x<24 && z< -7 && z> -39) && i === 0 && b > 2.1 && noise(x, z, 124) > 0.09) {
           if (f > 0.17)
             fronds.push([x, h - 0.03, z, 0.6 + r(), a, 0.9, 0.9, 0x508336]);
           if (f < -0.24) sticks.push([x, h, z, 1, a]);
