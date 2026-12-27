@@ -13,7 +13,7 @@ export function soundscape(slider) {
     noise,
     wildlife,
     step = 0,
-    call = 1;
+    call = 1,storyDuck=1;
   function layer(freq, pan = 0, dur = 0, volume = 0) {
     const src = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -44,7 +44,7 @@ export function soundscape(slider) {
     ctx = new AudioContext();
     master = ctx.createGain();
     master.connect(ctx.destination);
-    master.gain.value = +slider.value;
+    master.gain.value = +slider.value*storyDuck;
     noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
     const a = noise.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
@@ -60,7 +60,7 @@ export function soundscape(slider) {
   addEventListener("pointerdown", start);
   addEventListener("keydown", start);
   slider.oninput = () => {
-    if (master) master.gain.value = +slider.value;
+    if (master) master.gain.value = +slider.value*storyDuck;
   };
   function bird() {
     let pan = ctx.createStereoPanner();
@@ -81,6 +81,7 @@ export function soundscape(slider) {
     }
   }
   return {
+    duck(value){const next=value?.28:1;if(next===storyDuck)return;storyDuck=next;if(master)master.gain.setTargetAtTime(+slider.value*storyDuck,ctx.currentTime,.18);},
     drum(){
       if(!ctx)return;
       const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;

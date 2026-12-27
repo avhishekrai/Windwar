@@ -4,7 +4,7 @@ import {modelBuffer} from "./modelBuffer.js";
 import {patchWetClothing} from "./wetClothing.js";
 import {makeFingerPose} from "./fingerPose.js";
 import {applyImportedJumpFingers} from "./suppliedJump.js";
-import {installFaceMorphs,makeFaceAnimator} from "./facialExpressions.js";
+import {installFaceMorphs,installSpeechMorph,makeFaceAnimator} from "./facialExpressions.js";
 import {installBreathingMorphs,makeBreathingAnimator} from "./breathing.js";
 import {softenShoulderCap} from "./shoulderShape.js";
 import {refineHumanHands} from "./humanHands.js";
@@ -55,7 +55,7 @@ export function createMainVisual(buffer,driver,parent,{appearance="original"}={}
   for(const g of data.groups)geo.addGroup(g.start,g.count,g.materialIndex);
   if(refined){refineHumanHands(geo,lookup);softenShoulderCap(geo);}
   else reduceFingerSize(geo,bones,lookup);
-  installFaceMorphs(geo);installBreathingMorphs(geo,bones);
+  installFaceMorphs(geo);installSpeechMorph(geo);installBreathingMorphs(geo,bones);
   if(refined)styleTiedHair(geo);geo.computeBoundingBox();geo.computeBoundingSphere();
   const loader=new T.TextureLoader();
   const bodySoak={value:0},lowerSoak={value:0},soakHeight={value:0},wetClock={value:0};

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -38,7 +38,7 @@ const css = html.match(/<link[^>]+href="\/(.*?)">/);
 let source = text(js[1]);
 function modelURI(raw) {
   const compressed = gzipSync(raw, {level:6});
-  if (compressed.length < raw.length * .95) {
+  if (compressed.length < raw.length * (raw.length>1e6?.985:.95)) {
     assert.ok(gunzipSync(compressed).equals(raw));
     return "data:application/octet-stream;base64," + compressed.toString("base64");
   }
@@ -97,7 +97,7 @@ for (const [name, data] of Object.entries(binaries)) {
   const type = name.endsWith("bin") ? "application/octet-stream" : "image/jpeg";
   source = source.replaceAll(
     "/" + name,
-    () => "data:" + type + ";base64," + data.toString("base64"),
+    () => name.endsWith("bin") ? modelURI(data) : "data:" + type + ";base64," + data.toString("base64"),
   );
 }
 for(const name of ["HIKER-body.jpeg","HIKER-jacket.jpeg","HIKER-trousers.jpeg","HIKER-backpack.jpeg","HIKER-shoes.jpeg"]){
@@ -120,6 +120,38 @@ for(const {file,sha256} of wildlifeAudio){
  source=source.replaceAll(src,()=>"data:audio/"+(file.endsWith(".flac")?"flac":"ogg")+";base64,"+asset.toString("base64"));
 }
 console.log("Verified and embedded "+wildlifeAudio.length+" original wildlife recordings");
+// Self-contained opening music and Nepali dialogue, when present; hashes protect the exact exports.
+if(existsSync("intro-media.json")){
+ const intro=JSON.parse(readFileSync("intro-media.json","utf8"));
+ const urls={};
+ for(const {file,sha256} of intro){
+  const asset=readFileSync("dist/"+file);
+  assert.equal(createHash("sha256").update(asset).digest("hex"),sha256,file);
+  const path="/"+file; assert.ok(source.includes(path),file+" missing from game bundle");
+  urls[file]="data:audio/mpeg;base64,"+asset.toString("base64");
+  const expression="__windwardOpeningAudioData["+JSON.stringify(file)+"]";
+  source=source.replaceAll(JSON.stringify(path),()=>expression).replaceAll("'"+path+"'",()=>expression).replaceAll("`"+path+"`",()=>expression);
+  assert.ok(!source.includes(path),file+" was not embedded as a literal URL");
+ }
+ source="const __windwardOpeningAudioData="+JSON.stringify(urls)+";\n"+source;
+ console.log("Verified and embedded "+intro.length+" opening chapter audio files without duplicate payloads");
+}
+
+// The NPC dialogue sprite and caption/timing manifest also work offline.
+if(existsSync("public/npc-voices.ogg")&&existsSync("public/npc-voices.json")){
+ const npcURLs={};
+ for(const [file,type] of [["npc-voices.ogg","audio/ogg"],["npc-voices.json","application/json"]]){
+  const asset=readFileSync("dist/"+file),original=readFileSync("public/"+file);
+  assert.ok(asset.equals(original),file+" changed during build");
+  const path="/"+file;assert.ok(source.includes(path),file+" missing from game bundle");
+  npcURLs[file]="data:"+type+";base64,"+asset.toString("base64");
+  const expression="__windwardNPCData["+JSON.stringify(file)+"]";
+  source=source.replaceAll(JSON.stringify(path),()=>expression).replaceAll("'"+path+"'",()=>expression).replaceAll(String.fromCharCode(96)+path+String.fromCharCode(96),()=>expression);
+  assert.ok(!source.includes(path),file+" was not embedded as a literal URL");
+ }
+ source="const __windwardNPCData="+JSON.stringify(npcURLs)+";\n"+source;
+ console.log("Verified and embedded NPC Nepali dialogue sprite and captions");
+}
 html = html
   .replace(css[0], () => "<style>" + text(css[1]) + "</style>")
   .replace(

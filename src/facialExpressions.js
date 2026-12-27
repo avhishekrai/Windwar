@@ -52,6 +52,22 @@ export function installFaceMorphs(geo){
  geo.morphAttributes.position=arrays.map((a,i)=>{const attr=new T.BufferAttribute(a,3);attr.name=faceNames[i];return attr;});
  return changed;
 }
+// Separate, localized jaw/lower-lip morph. Existing facial expressions and
+// vertex UVs are unchanged. Only the current speaker can activate this shape.
+export function installSpeechMorph(geo,mouthY=1.680,minZ=.037){
+ const pos=geo.attributes.position,arr=new Float32Array(pos.count*3);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+  if(Math.abs(x)>.060||y>mouthY+.006||y<mouthY-.049||z<minZ)continue;
+  const front=smooth(minZ,minZ+.031,z);
+  const lip=ellipse(x,y,0,mouthY-.008,.046,.021)*front*smooth(mouthY+.002,mouthY-.003,y);
+  const jaw=ellipse(x,y,0,mouthY-.028,.057,.028)*front;
+  arr[i*3+1]=-.0095*lip-.004*jaw;
+  arr[i*3+2]=.0018*lip+.0016*jaw;
+ }
+ const attr=new T.BufferAttribute(arr,3);attr.name="speech";
+ geo.morphTargetsRelative=true;(geo.morphAttributes.position??=[]).push(attr);
+}
 export function makeFaceAnimator(mesh){
  const weights=mesh.morphTargetInfluences,idx=mesh.morphTargetDictionary;
  let time=0,nextBlink=2.1,blinkAt=-1,seed=731,exhaustion=0;
@@ -74,6 +90,7 @@ export function makeFaceAnimator(mesh){
   let blink=0;
   if(blinkAt>=0){let a=time-blinkAt;blink=a<.065?smooth(0,.065,a):1-smooth(.065,.205,a);if(a>.205)blinkAt=-1;}
   for(const [name,target] of Object.entries(targets))weights[idx[name]]=T.MathUtils.damp(weights[idx[name]]||0,clamp(target),name==="pain"?16:5.2,dt);
+  if(idx.speech!==undefined)weights[idx.speech]=T.MathUtils.damp(weights[idx.speech]||0,clamp(state.speech||0),state.speech?21:18,dt);
   const closure=.31*weights[idx.focus]+.13*weights[idx.effort]+.72*weights[idx.pain]+.15*weights[idx.relief];
   weights[idx.blink]=Math.max(0,Math.min(blink,1-closure));
   expression=hit>.20||injured>.65?"pain":threatened?"alert":aiming?"focused":relief?"relieved":exhaustion>.45?"exerted":"calm";

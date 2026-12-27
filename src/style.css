@@ -371,3 +371,101 @@ select {
 #mission-toast{max-width:min(600px,75vw);white-space:normal;line-height:1.5;letter-spacing:.04em;text-transform:none}
 #cinematic-line{max-width:720px;margin:auto;line-height:1.55;text-shadow:0 2px 7px #000}
 #cinematic-subtitle{line-height:1.8;letter-spacing:.16em}
+
+/* First-launch title and the Chapter I cinematic presentation. */
+#load {z-index:30; pointer-events:auto; overflow:hidden; padding:0; text-align:left; letter-spacing:normal; background:#0d242b; color:#f5e5c5; isolation:isolate}
+.load-landscape,.load-landscape svg{position:absolute;inset:0;width:100%;height:100%}
+.load-landscape{z-index:-2}
+#load:after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#0b1f25d9 0%,#0e22279e 34%,transparent 78%),linear-gradient(0deg,#081b21ef 0%,transparent 36%)}
+.load-brand{position:absolute;left:6vw;top:6vh;display:flex;align-items:center;gap:12px;font-weight:700;font-size:clamp(9px,.82vw,13px);letter-spacing:.22em}
+.load-mark{display:inline-grid;place-items:center;border:1px solid #f4d39e87;width:35px;height:35px;font-size:24px;color:#f3cb88}
+.load-copy{position:absolute;left:6vw;top:27vh;right:5vw}
+.load-kicker{font-size:11px;letter-spacing:.33em;color:#f0cd97;font-weight:600}
+.load-copy h1{font:normal clamp(49px,9.7vw,140px)/.93 Georgia,serif;margin:14px 0 18px;letter-spacing:-.065em;color:#fff4dc;text-shadow:0 4px 24px #132c318a}
+.load-copy h1 span{display:block;font-size:clamp(25px,4.35vw,67px);line-height:1.17;letter-spacing:-.035em;color:#e6d4b5;margin-top:.14em}
+.load-nepali{font:500 clamp(23px,3vw,37px)/1.55 "Nirmala UI","Mangal","Noto Sans Devanagari","Segoe UI",sans-serif;color:#eccc9c}
+.load-copy p{font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em;color:#dfddd0;margin-top:9px}
+.load-foot{position:absolute;left:6vw;bottom:8vh;width:min(460px,88vw);min-height:110px}
+.load-progress-copy{font-size:12px;letter-spacing:.09em;color:#e5d5b7;display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#load-percent{font-variant-numeric:tabular-nums;color:#f7d69d}
+#load-progress{height:3px;background:#f5d49c2c;overflow:hidden;margin:10px 0}
+#load-fill{height:100%;width:0;display:block;background:linear-gradient(90deg,#b88048,#ffdda1);transition:width .32s ease-out}
+#load-detail{font-size:11px;line-height:1.5;color:#c4cbc1;letter-spacing:.02em;max-height:4.5em;overflow:auto}
+#load-begin,#load-retry{margin-top:14px;background:#ebc789;color:#10282c;border:1px solid #ffe1a5;font-weight:700;box-shadow:0 6px 26px #09191a66;border-radius:2px;padding:12px 18px;min-width:185px;display:flex;justify-content:space-between;align-items:center}
+#load-begin:hover,#load-retry:hover{background:#ffe0a3}
+#load-begin:focus-visible,#load-retry:focus-visible{outline:2px solid white;outline-offset:4px}
+.load-chapter{position:absolute;bottom:8vh;right:6vw;font-size:10px;color:#e7d3b4;letter-spacing:.22em;font-weight:600}
+#replayOpening{width:100%;margin-top:8px;font-size:12px}
+#cinematic-fade{position:absolute;inset:0;z-index:0;background:#040807;opacity:0;pointer-events:none}
+#cinematic-skip{pointer-events:auto;background:transparent;border:0;padding:5px;text-shadow:0 1px 4px #000;cursor:pointer}
+#cinematic-skip:hover{color:#f8d89f}
+#cinematic-nepali:empty,#cinematic-speaker:empty{display:none}
+#cinematic.story-cinematic{background:linear-gradient(0deg,#020706d9 0,transparent 30%,transparent 75%,#03090962 100%)}
+#cinematic.story-cinematic:before,#cinematic.story-cinematic:after{height:8.6vh;background:#060909;z-index:1}
+#cinematic.story-cinematic #cinematic-copy{z-index:2;width:min(850px,92vw);max-width:92vw;margin:0 0 11vh;text-shadow:0 1px 5px #000,0 2px 12px #000}
+#cinematic.story-cinematic #cinematic-title,#cinematic.story-cinematic #cinematic-subtitle{display:none}
+#cinematic.story-cinematic #cinematic-speaker{font-size:11px;letter-spacing:.16em;color:#f2ce94;text-transform:uppercase;margin:0 0 5px;font-weight:700}
+#cinematic.story-cinematic #cinematic-nepali{font:500 clamp(15px,2.1vw,26px)/1.55 "Nirmala UI","Mangal","Noto Sans Devanagari","Segoe UI",sans-serif;letter-spacing:0;color:#fff5e1}
+#cinematic.story-cinematic #cinematic-line{font:400 clamp(12px,1.4vw,18px)/1.48 "Segoe UI",sans-serif;color:#deded3;letter-spacing:0;margin:4px auto 0}
+#cinematic.story-title #cinematic-title,#cinematic.story-title #cinematic-subtitle{display:block;position:absolute;top:17vh;left:5vw;text-align:left;max-width:80vw}
+#cinematic.story-title #cinematic-title{top:20vh;font:normal clamp(32px,5.6vw,80px)/1 Georgia,serif;letter-spacing:-.045em;margin:0}
+#cinematic.story-title #cinematic-subtitle{font:500 clamp(10px,1.25vw,14px)/1.5 "Nirmala UI","Segoe UI",sans-serif;letter-spacing:.16em}
+@media (max-width:720px){.load-chapter{display:none}.load-brand{top:4vh}.load-copy{top:24vh}.load-foot{bottom:5vh}.load-copy h1{font-size:clamp(46px,13vw,90px)}#cinematic.story-cinematic #cinematic-copy{margin-bottom:12vh}#cinematic.story-cinematic #cinematic-nepali{font-size:16px}}
+@media (max-height:520px){.load-copy{top:18vh}.load-copy h1{font-size:48px;margin:4px 0}.load-copy h1 span{font-size:24px}.load-nepali{font-size:18px}.load-copy p{margin:4px 0}.load-foot{bottom:4vh}.load-brand{top:3vh}.load-kicker{font-size:9px}}
+
+/* Title screen navigation and recoverable campaign slots. */
+#load.load-ready .load-copy{top:15vh}
+#load.load-ready .load-copy h1{font-size:clamp(46px,8vw,112px);margin:12px 0 9px}
+#load.load-ready .load-copy h1 span{font-size:clamp(24px,3.8vw,54px)}
+#load.load-ready .load-foot{bottom:6vh;width:min(455px,88vw)}
+#load.load-ready #load-progress,#load.load-ready .load-progress-copy{display:none}
+#load.load-ready #load-detail{margin:0 0 10px;color:#ddd7c5;font-size:12px}
+#main-menu .menu-actions{display:grid;gap:6px}
+#main-menu .menu-actions button{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;margin:0;padding:13px 16px;border-radius:2px;background:linear-gradient(90deg,#142d35d9,#142d3578);border:1px solid #ddc2914d;color:#f4e4c7;font-family:"Segoe UI",sans-serif;box-shadow:0 4px 14px #07161a38;min-height:45px}
+#main-menu .menu-actions button span{font:600 17px/1.15 "Segoe UI",sans-serif;letter-spacing:.055em}
+#main-menu .menu-actions button small{font:400 10px/1.2 "Segoe UI",sans-serif;color:#c4c9bd;letter-spacing:.025em;text-align:right;max-width:48%}
+#main-menu .menu-actions button:not(:disabled):hover,#main-menu .menu-actions button:not(:disabled):focus-visible{background:linear-gradient(90deg,#f0cf95,#d5a96d);color:#132b32;border-color:#f8ddb5}
+#main-menu .menu-actions button:not(:disabled):hover small,#main-menu .menu-actions button:not(:disabled):focus-visible small{color:#30454a}
+#main-menu .menu-actions button:disabled{opacity:.55;cursor:default}
+#main-menu #load-begin{background:linear-gradient(90deg,#ead098,#b99862);border-color:#f9dda5;color:#152a31}
+#main-menu #load-begin small{color:#43554e}
+#main-message{font-size:12px;margin:6px 0;color:#f0d0a0;line-height:1.4}
+#main-message:empty{display:none}
+#backup-list{margin-top:9px;font-size:11px;color:#d2cbb9;max-height:105px;overflow:auto}
+#backup-list summary{cursor:pointer;color:#d7c69f}
+.backup-controls{display:flex;gap:8px;margin-top:7px}
+.backup-controls select{max-width:78%;flex:1;background:#203a42;color:#f3e4c4;min-width:0}
+.backup-controls button{font-size:11px;padding:6px 9px;white-space:nowrap}
+#backup-list p{font-size:10px;margin:4px 0;color:#c4c9bd}
+#load.chapter-mode .load-foot{display:none}
+#load.chapter-mode .load-copy{opacity:.25;pointer-events:none}
+#chapter-panel{position:absolute;right:4vw;top:7vh;bottom:6vh;width:min(800px,72vw);background:#10262de8;border:1px solid #f1d09d4a;padding:21px 24px;box-shadow:0 10px 50px #061819b0;color:#f8e8c9;display:flex;flex-direction:column;z-index:3}
+.chapter-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chapter-heading button{font-size:11px;background:#18323b99}
+.chapter-kicker{font-size:10px;letter-spacing:.17em;color:#e5c690;text-align:right}
+#chapter-panel h2,.title-confirm h2{font:normal clamp(28px,3.8vw,48px)/1.05 Georgia,serif;margin:15px 0 4px;letter-spacing:-.03em}
+#chapter-summary{font-size:12px;color:#d7d4c3;margin:4px 0 13px;line-height:1.4}
+#chapter-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:auto;min-height:0;flex:1;padding:2px}
+.chapter-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;min-height:48px;padding:8px;border:1px solid #e1c58a2e;background:#ffffff06}
+.chapter-row.current{border-color:#f0cb85;background:#d7ab6923}
+.chapter-row.completed{border-color:#a2be9b59;background:#9fc2920f}
+.chapter-row.locked{opacity:.58}
+.chapter-index{font:normal 24px Georgia,serif;text-align:center;color:#d7bf8f}
+.chapter-row-title{font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+.chapter-status{font-size:9px;letter-spacing:.10em;text-transform:uppercase;margin-top:4px;color:#c1c6bb}
+.chapter-row.current .chapter-status{color:#f6cf83}
+.chapter-row.completed .chapter-status{color:#b7d5af}
+.chapter-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chapter-actions button{font-size:12px;font-weight:600}
+#chapter-continue{background:#ebc789;color:#10282c;border-color:#ffe1a5}
+.chapter-footnote{font-size:10px;line-height:1.4;color:#c3c7be;margin:9px 0 0}
+.title-confirm{background:#12282e;border:1px solid #d9bd8866;color:#fff1d7;z-index:40}
+.title-confirm::backdrop{background:#0009}
+.title-confirm h2{font-size:30px;line-height:1.15}
+.title-confirm p{font-size:13px;color:#e1d5bb}
+.confirm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:15px}
+.confirm-actions button:last-child{background:#e9c284;color:#162c32;font-weight:600}
+#returnTitle{width:100%;margin-top:8px;font-size:12px}
+@media(max-width:760px){#load.load-ready .load-copy{top:14vh}#load.load-ready .load-copy h1{font-size:clamp(42px,12vw,82px)}#load.load-ready .load-copy h1 span{font-size:clamp(23px,6vw,38px)}#load.load-ready .load-foot{bottom:4vh}#chapter-panel{inset:4vh 4vw;width:auto;padding:14px}#chapter-list{grid-template-columns:minmax(0,1fr)}.chapter-heading button{white-space:nowrap}}
+@media(max-height:650px){#load.load-ready .load-copy{top:11.5vh}#load.load-ready .load-copy h1{font-size:clamp(39px,7vw,80px);margin:4px 0}#load.load-ready .load-copy h1 span{font-size:27px}#load.load-ready .load-nepali{font-size:21px}.load-copy p{font-size:12px;margin:3px 0}#load.load-ready .load-foot{bottom:4vh}#main-menu .menu-actions button{min-height:36px;padding:8px 14px}#backup-list{max-height:75px}#chapter-panel{padding:14px 19px}#chapter-panel h2{font-size:32px;margin-top:8px}#chapter-list{gap:5px}.chapter-row{min-height:41px;padding:6px}}
+@media(max-height:450px) and (min-width:700px){#load.load-ready .load-copy{left:6vw;right:48vw;top:20vh}#load.load-ready .load-foot{left:56vw;right:4vw;width:auto;bottom:14vh}#load.load-ready .load-chapter{display:none}}

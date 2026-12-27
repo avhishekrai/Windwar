@@ -7,7 +7,56 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="load">Returning to the valley…</div>
+    <section id="load" aria-label="Windward loading screen">
+      <div class="load-landscape" aria-hidden="true">
+        <svg viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="mist-sky" x2="0" y2="1"><stop offset="0" stop-color="#172b34"/><stop offset=".64" stop-color="#b2aca1"/><stop offset="1" stop-color="#efd4a3"/></linearGradient><linearGradient id="mist-range" x2="0" y2="1"><stop stop-color="#91a4a2"/><stop offset="1" stop-color="#3a5554"/></linearGradient></defs>
+          <rect width="1200" height="650" fill="url(#mist-sky)"/>
+          <circle cx="900" cy="202" r="72" fill="#f8ddb5" opacity=".7"/>
+          <path fill="#a4b2ae" d="M0 312L102 257 180 288 292 139 357 233 428 171 526 285 630 197 728 276 794 126 872 210 927 174 1040 268 1200 207V650H0Z"/>
+          <path fill="#d1d2c8" opacity=".80" d="M220 242L292 139 357 233 330 211 304 189 287 218 275 194ZM741 204L794 126 872 210 841 187 815 168 798 177 782 164Z"/>
+          <path fill="url(#mist-range)" d="M0 385L150 300 266 337 373 282 480 354 598 264 708 328 824 264 951 347 1060 294 1200 332V650H0Z"/>
+          <path fill="#314b48" d="M0 460L125 396 244 429 405 333 526 422 666 346 780 438 924 367 1081 425 1200 379V650H0Z"/>
+          <path fill="#182f32" d="M0 494L94 453 246 499 357 431 526 506 701 414 852 489 1002 446 1125 485 1200 434V650H0Z"/>
+          <path fill="#10272c" d="M0 530L128 501 219 549 360 511 501 557 668 502 794 552 956 514 1200 557V650H0Z"/>
+          <path d="M72 501v-89m-16 53 16-37 16 37m-22 15 22 0m1020 43v-97m-19 57 19-42 19 42m-27 14 27 0" fill="none" stroke="#0c2025" stroke-width="7" stroke-linecap="round"/>
+          <path d="M405 650Q480 601 510 565Q543 529 604 510" fill="none" stroke="#b2a88b" stroke-width="5" opacity=".24"/>
+        </svg>
+      </div>
+      <div class="load-brand"><span class="load-mark">◇</span><span>WINDWARD  /  ECHOES OF KIRAT</span></div>
+      <div class="load-copy">
+        <div class="load-kicker">AN OPEN-WORLD SURVIVAL STORY</div>
+        <h1>Windward<span>Echoes of Kirat</span></h1>
+        <div class="load-nepali" lang="ne">पुर्खाको बाटो</div>
+        <p>Return to the hills. The forest remembers.</p>
+      </div>
+      <div class="load-foot">
+        <div class="load-progress-copy"><span id="load-status" role="status">Returning to the valley…</span><span id="load-percent">0%</span></div>
+        <div id="load-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="load-fill"></span></div>
+        <div id="load-detail">Preparing the world offline. Your journey is saved on this device.</div>
+        <div id="main-menu" hidden aria-label="Main menu">
+          <div class="menu-actions">
+            <button id="load-begin"><span>New Game</span><small>Start Kiran's journey</small></button>
+            <button id="load-continue"><span>Continue Game</span><small id="continue-note">No saved journey yet</small></button>
+            <button id="load-chapters"><span>Chapters</span><small>12 chapters of the story</small></button>
+          </div>
+          <p id="main-message" role="status"></p>
+          <details id="backup-list" hidden><summary>Recover a previous journey</summary><div class="backup-controls"><select id="backup-select" aria-label="Recovery saves"></select><button id="restore-save">Restore</button></div><p>Recovery saves are kept on this browser profile.</p></details>
+        </div>
+        <button id="preview-begin" hidden>Begin dialogue preview</button>
+        <button id="load-retry" hidden>Try again</button>
+      </div>
+      <section id="chapter-panel" hidden aria-label="Chapter selection">
+        <div class="chapter-heading"><button id="chapter-back" aria-label="Back to main menu">&#8592; Main menu</button><span class="chapter-kicker">THE PATH OF THE ANCESTORS</span></div>
+        <h2>Chapters</h2><p id="chapter-summary"></p>
+        <div id="chapter-list" role="list"></div>
+        <div class="chapter-actions"><button id="chapter-continue">Continue current chapter</button><button id="chapter-opening">Replay opening cinematic</button></div>
+        <p class="chapter-footnote">Unlocked chapters show your progress. Replay is available for the opening cinematic; browsing chapters does not reset your journey.</p>
+      </section>
+      <dialog id="new-game-confirm" class="title-confirm"><div class="eyebrow">START A NEW JOURNEY</div><h2>Replace your current journey?</h2><p>Your current game progress will be saved in a separate recovery slot first. Graphics and other settings will remain unchanged.</p><div class="confirm-actions"><button id="new-game-cancel">Cancel</button><button id="new-game-confirm-yes">Back up and start new</button></div></dialog>
+      <dialog id="restore-confirm" class="title-confirm"><div class="eyebrow">RECOVER A JOURNEY</div><h2>Restore this recovery save?</h2><p>Your current journey will be backed up separately before the previous one is restored. Your settings will stay the same.</p><div class="confirm-actions"><button id="restore-cancel">Cancel</button><button id="restore-yes">Back up and restore</button></div></dialog>
+      <div class="load-chapter">CHAPTER I&nbsp; / &nbsp;HOMECOMING</div>
+    </section>
     <div id="hud" hidden>
       <div id="wound"></div>
       <section id="vitals" hidden><div><strong>HEALTH</strong><span id="health"></span></div><div id="track"><div id="bar"></div></div><div id="danger"></div></section>
@@ -42,7 +91,7 @@
       <div id="reticle" hidden></div>
       <div id="prompt"></div>
     </div>
-    <section id="cinematic" hidden><div id="cinematic-copy"><div id="cinematic-subtitle"></div><div id="cinematic-title"></div><div id="cinematic-line"></div></div><div id="cinematic-skip">ENTER / ESC &nbsp; Skip cinematic</div></section>
+    <section id="cinematic" hidden><div id="cinematic-fade"></div><div id="cinematic-copy"><div id="cinematic-subtitle"></div><div id="cinematic-title"></div><div id="cinematic-speaker"></div><div id="cinematic-nepali" lang="ne"></div><div id="cinematic-line"></div></div><button id="cinematic-skip">ENTER / ESC &nbsp; Skip cinematic</button></section>
     <div id="photo" hidden>PHOTO MODE　·　P to return　·　Enter to save</div>
     <dialog id="pause">
       <div class="eyebrow">WINDWARD　 /　 ECHOES OF KIRAT</div>
@@ -127,6 +176,8 @@
       <div class="row"><button id="exportSave">Export save</button><button id="importSave">Import save</button></div><input type="file" id="saveFile" accept=".json,application/json" hidden><p id="saveStatus" style="font-size:11px;opacity:.85;margin:4px 0 12px">Move your game progress between browser profiles.</p>
       <button id="returnCamp">Return to camp</button
       ><button id="resume">Continue exploring</button>
+      <button id="replayOpening">Replay opening at Sunrise Ridge</button>
+      <button id="returnTitle">Return to main menu</button>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   <!-- Sierra Water source license:\nMIT License

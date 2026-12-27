@@ -1,0 +1,7 @@
+#npc-dialogue{position:absolute;bottom:9.5vh;left:50%;transform:translateX(-50%);width:min(780px,84vw);padding:11px 20px 14px;background:linear-gradient(180deg,#091c22ed,#061317df);border-top:1px solid #e3c37d75;border-bottom:1px solid #e3c37d55;border-radius:4px;text-align:center;pointer-events:none;color:#f7ecd6;text-shadow:0 1px 4px #000;z-index:3;box-shadow:0 4px 25px #0004}
+#npc-dialogue[hidden]{display:none}
+.npc-speaker{font:700 11px/1.5 "Segoe UI",sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#eecb85;margin-bottom:5px}
+.npc-nepali{font:500 clamp(15px,1.9vw,24px)/1.5 "Nirmala UI","Mangal","Noto Sans Devanagari","Segoe UI",sans-serif;color:#fff2d9}
+.npc-nepali:empty{display:none}
+.npc-english{font:400 clamp(12px,1.12vw,16px)/1.5 "Segoe UI",sans-serif;color:#dbe2dc;margin-top:3px}
+@media(max-height:520px){#npc-dialogue{bottom:8vh;padding:7px 12px}.npc-nepali{font-size:15px}.npc-english{font-size:11px}}

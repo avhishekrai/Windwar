@@ -64,6 +64,14 @@ const reply = {
   Dipa: () => "This open Than is where our village gives thanks for the land, water and ancestors. Each Kirat community honours its own ways.",
   Kaji: () => "The carving beside the sacred stone remembers Ban Jhakri, the forest teacher of old stories. The stone and the spirit memorial have their own places.",
 };
+export const npcReplyNames=Object.freeze(Object.keys(reply));
+export function npcLine(a,s,task=false,bridge=false){
+  return !task&&a.route
+      ? (a.work==="haul"?"Hold the line tight. I'll keep the tension on this side.":bridge?"We can carry our baskets across again. Watch your footing.":"Bring the timber. The rope is waiting at the west landing.")
+      : !task&&(a.work==="feed" || (a.work==="carry"&&a.name==="Bir"))
+        ? (a.name==="Bir"?"The cows need fresh fodder. I'll check the water while they eat.":"I keep the chicks close to their mother. The goats get their hay next.")
+        : reply[a.name]?.(s);
+}
 export function villagers(world, ui, hero) {
   const people = [],
     byName = new Map(),
@@ -90,7 +98,7 @@ export function villagers(world, ui, hero) {
     byName.set(name, a);
     return root;
   }
-  if (hero) ui.speaker = (step) => byName.get(speakers[step])?.root.position;
+  if (hero) {ui.speaker = (step) => byName.get(speakers[step])?.root.position;ui.cinematicActor=name=>byName.get(name)?.root;}
   function face(a, x, z, dt) {
     const r = a.root,
       v = r.position,
@@ -188,15 +196,18 @@ export function villagers(world, ui, hero) {
         best = d;
       }
       a.chat = Math.max(0, a.chat - dt);
+      const sceneActor=ui.cinematic&&a.name===ui.cinematicActorName&&d<6;
+      const sceneSpeaking=sceneActor&&ui.cinematicSpeech?.speaker===a.name;
+      const npcSpeaking=!ui.cinematic&&ui.npcSpeech?.speaker===a.name;
       const conversing =
-        a.chat > 0 ||
+        sceneActor || npcSpeaking || a.chat > 0 ||
         (ambient && d < 1.75 && a.job !== "shrine") ||
         (ui.cinematic && a.name === ui.lastSpeaker && d < 4);
       let work = "idle";
       if(crossing)work=crossing;
       else if (conversing) {
         face(a, p.x, p.z, dt);
-        work = a.chat > 0 || ui.cinematic ? "talk" : "idle";
+        work = sceneActor?(sceneSpeaking?"talk":"idle"):(npcSpeaking||a.chat > 0 || ui.cinematic ? "talk" : "idle");
       } else if (a.job !== "special") work = routine(a, dt, hour, weather, s);
       else if (a.name === "Dancer") work = "dance";
       else if (
@@ -214,7 +225,7 @@ export function villagers(world, ui, hero) {
       if (hero) {
         a.animate ??= villagerRig(hero, r, a.visualIndex, a.name);
         if (work === "cook") pot.y = world.heightAt(9, -18) + 0.54;
-        a.animate(dt, clock + a.index * 1.31, speed, work, d, pot, crossing ? a.bridgeReaction : null);
+        a.animate(dt, clock + a.index * 1.31, speed, work, d, pot, crossing ? a.bridgeReaction : null,sceneSpeaking?ui.cinematicSpeech.amount:npcSpeaking?(ui.npcSpeech.amount||0):0);
       }
     }
     const quest = story && byName.get(story);
@@ -229,7 +240,9 @@ export function villagers(world, ui, hero) {
         ? "Y   Talk to " + nearest.name
         : "";
   }
+  ui.endNpcChat = name => { const a=byName.get(name);if(a)a.chat=0; };
   ui.converse = (s, o) => {
+    ui.lastConversation=null;
     const active = byName.get(speakers[s.step]);
     const task =
       o.target &&
@@ -247,17 +260,11 @@ export function villagers(world, ui, hero) {
     a.chat = 4.7;
     ui.lastSpeaker = a.name;
     ui.meet?.(a.name);
-    if(!task&&a.route)return a.name+" • "+(a.work==="haul"?"Hold the line tight. I’ll keep the tension on this side.":ui.campInfo?.().bridge?"We can carry our baskets across again. Watch your footing.":"Bring the timber. The rope is waiting at the west landing.");
-    if (!task)
-      return (
-        a.name +
-        " • " +
-        (a.work === "feed" || (a.work === "carry" && a.name === "Bir")
-          ? a.name === "Bir"
-            ? "The cows need fresh fodder. I’ll check the water while they eat."
-            : "I keep the chicks close to their mother. The goats get their hay next."
-          : reply[a.name](s))
-      );
+    const en=npcLine(a,s,!!task,!!ui.campInfo?.().bridge);
+    if(en)ui.lastConversation={speaker:a.name,en,position:a.root.position,task:!!task};
+    // Keep the earlier API: an ambient conversation returns text, while a
+    // quest interaction returns undefined so the mission still receives KeyY.
+    if(!task&&en)return a.name+" • "+en;
   };
   return { person, tick };
 }

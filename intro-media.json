@@ -1,0 +1,44 @@
+[
+  {
+    "file": "intro-score.mp3",
+    "duration": 39.06,
+    "description": "Original Himalayan-inspired instrumental score",
+    "bytes": 273716,
+    "sha256": "1d0896ce4b3ed03538d46155bbbd5bc57700d595f80f996b33f9fddf68e859e9"
+  },
+  {
+    "file": "intro-kiran-1.mp3",
+    "duration": 5.904,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 35424,
+    "sha256": "9d1a306afdc6acccbc330583a048cf186440b7d9cd53f6f5196f5ba3efa6ef40"
+  },
+  {
+    "file": "intro-kiran-2.mp3",
+    "duration": 8.904,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 53424,
+    "sha256": "8747a74b411f8ad9177d6fd7f48feccde1d555b2677b332c1be505d91c9f4bd2"
+  },
+  {
+    "file": "intro-kiran-3.mp3",
+    "duration": 7.248,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 43488,
+    "sha256": "80cc622f4f7b0b045ca80ab5f8f61667594e96ed7beee42e7d977c8b88ca188d"
+  },
+  {
+    "file": "home-aama.mp3",
+    "duration": 7.536,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 45216,
+    "sha256": "a198daaca1c4748218c19fec17bb617816336c518f3f3732f71873e1e84797c4"
+  },
+  {
+    "file": "home-kiran.mp3",
+    "duration": 8.04,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 48240,
+    "sha256": "0b5f315060010ade225d57bd7eff930f2413bb208e4d387c56b6be3d664c443a"
+  }
+]

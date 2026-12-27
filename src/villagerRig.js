@@ -1,4 +1,5 @@
 import { sculpt, faceMaterial } from "./portraits.js";
+import {installSpeechMorph} from "./facialExpressions.js";
 import { prayerGesture } from "./shrine.js";
 import { joinedHands } from "./prayerPose.js";
 import { dress, identity, blouse } from "./wardrobe.js";
@@ -127,7 +128,7 @@ export function villagerRig(hero, root, index, role) {
     bones,
     skin.boneInverses.map((v) => v.clone()),
   );
-  const details = [];
+  const details = [],speechParts=[];
   for (const [name, mat] of Object.entries(mats)) {
     const source = src.getObjectByName(name);
     const part = new T.SkinnedMesh(
@@ -139,6 +140,7 @@ export function villagerRig(hero, root, index, role) {
       mat,
     );
     part.name = name;
+    if(!profile.spirit&&role!=="Dancer"&&["Body3","Mouth1"].includes(name)){installSpeechMorph(part.geometry,1.662,.055);part.updateMorphTargets();speechParts.push(part);}
     part.bind(rig, source.bindMatrix);
     part.frustumCulled = false;
     part.castShadow = part.receiveShadow = true;
@@ -300,7 +302,8 @@ export function villagerRig(hero, root, index, role) {
     prayerTime = 0,
     previous = "idle",
     lastPose = [];
-  return function animate(dt, t, speed, work, distance, pot, bridge) {
+  return function animate(dt, t, speed, work, distance, pot, bridge,speech=0) {
+    for(const part of speechParts){const i=part.morphTargetDictionary.speech;part.morphTargetInfluences[i]=T.MathUtils.damp(part.morphTargetInfluences[i]||0,speech,20,dt);}
     for (const [bone, q] of lastPose) bone.quaternion.copy(q);
     lastPose.length = 0;
     gait = T.MathUtils.damp(gait, Math.min(1, speed / 1.05), 10, dt);

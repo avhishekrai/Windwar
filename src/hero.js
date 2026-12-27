@@ -1,3 +1,4 @@
+import {modelBuffer} from "./modelBuffer.js";
 import { swimmingClips } from "./swimming.js";
 import {naturalJumpClips} from "./jumpMotion.js";
 import {importedJumpClips} from "./suppliedJump.js";
@@ -57,7 +58,7 @@ import * as THREE from "three";
 async function readAsset(url) {
   const response = await fetch(url);
   if (!response.ok) throw Error(url + " " + response.status);
-  return response.arrayBuffer();
+  return modelBuffer(response);
 }
 function buildMaterialForPart(partName) {
   const loader = new THREE.TextureLoader();

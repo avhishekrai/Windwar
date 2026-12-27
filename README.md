@@ -115,3 +115,13 @@ The village has an open stone courtyard and a natural stone altar (Than/Lung), a
 ## Bridge balance reactions
 
 When the repaired bridge sways, characters automatically stagger, counterstep toward the nearest rail, reach, grip the actual moving rope, brace and recover. The response uses measured deck motion and two-bone hand IK; the other arm remains free for balance. Existing repair/crossing missions, deck dynamics and user character model are preserved. A held rope reduces movement speed and suppresses jumping until balance returns.
+
+
+## Opening chapter cinema
+
+First launch now shows a loading screen with verified world-generation progress, then a Begin the story button (or Enter) so browsers can enable sound after a user gesture. The first chapter has a 35-second real-time camera sequence showing the valley, Kiran, the destroyed crossing and village, and a 20-second Homecoming conversation. Recorded Nepali narration/dialogue uses distinct generated Nepali voices for Kiran (SagarNeural) and Aama (HemkalaNeural), with Nepali captions and English translations; voice amplitude drives approximate mouth movement during their conversation. The score is an original 39-second Himalayan-inspired instrumental, not an existing song. Later chapters retain the previous cutscenes. Enter/Escape skips; the pause menu can replay the opening. All six MP3s are local, validated by intro-media.json and embedded once in the standalone package. No live speech service or network connection is needed to play the recordings.
+
+
+## Title menu and village conversation audio
+
+At launch, New Game, Continue Game and Chapters are available on the title screen. Starting a new game with existing progress asks for confirmation and writes a recoverable archive first; only Windward progress is reset, not settings or other browser data. Continue resumes the current campaign and its last validated ground checkpoint. Chapters display all 12 story chapters with completed/current/locked status and access to the saved chapter and opening replay. An archive can be restored from the title menu. Return to title is in the pause menu. Normal NPC interaction (Y) now plays 38 locally recorded Nepali dialogue variants from a compact Opus sprite, using bilingual subtitles, positional volume/pan and speech-driven mouth motion. Dialogue does not overlap a cutscene or stack on repeated interaction; it stops when leaving the speaker, pausing, or returning to title. The sprite and timing manifest are embedded in the offline game. Voices are generated Nepali speech, not recordings of real NPC performers.
