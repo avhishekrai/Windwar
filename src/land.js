@@ -1,3 +1,5 @@
+import { inTrekRegion, trekTrailDistance } from "./gokyoRoute.js";
+import {alpineHeight,settlementBlend} from "./himalaya.js";
 import { district, oldTown } from "./district.js";
 export const seed = 47391,
   tile = 160;
@@ -60,6 +62,10 @@ export function waterLevel(x, z) {
 }
 export const crossingHeight = 16.4;
 export function height(x, z) {
+  const detail=noise(x,z,9)*.88+noise(x,z,3)*.29;
+  if(settlementBlend(x,z)===1)return alpineHeight(x,z,0,detail*3);
+  // Local grades for the established quests and structures.
+
   const u = x + noise(x, z, 340) * 65,
     v = z + noise(z, x, 275) * 51;
   const d = Math.hypot(x * 0.84, z + 318),
@@ -109,10 +115,6 @@ export function height(x, z) {
       Math.min(h, 53 + (-z - 326) * 0.085),
       smooth(17, 7, Math.abs(x + 155)) * smooth(-460, -390, z),
     );
-  let tarn = Math.hypot(x - 380, z - 120) + noise(x, z, 38) * 11;
-  h = mix(-9 + tarn * 0.11, h, smooth(45, 113, tarn));
-  const coast = smooth(3550, 4380, Math.hypot(x, z) + noise(x, z, 490) * 480);
-  h = mix(h, -28 + noise(x, z, 249) * 74 + noise(x, z, 70) * 9, coast);
   // Keep the lake bed below the approach, then grade the beach into town.
   const dx = Math.abs(x - district.x),
     dz = z - district.z;
@@ -125,12 +127,12 @@ export function height(x, z) {
     smooth(-154, -114, z - oldTown.z) *
     smooth(103, 86, z - oldTown.z);
   const landing = oldTown.y - 7 * smooth(65, 89, z - oldTown.z);
-  const ground = villageGround(
+  const graded = villageGround(
     x,
     z,
     mix(
       mix(
-        h + (noise(x, z, 9) * 0.88 + noise(x, z, 3) * 0.29) * (0.6 + outer * 5),
+        h + detail * (0.6 + outer * 5),
         quay,
         grade,
       ),
@@ -138,6 +140,7 @@ export function height(x, z) {
       west,
     ),
   );
+  const ground=alpineHeight(x,z,graded,detail*3);
   if (x < 10 || x > 111 || z < -127 || z > -36) return ground;
   const along = Math.abs(z + 82);
   // A sheer river-cut spur. A second channel separates the far terrace
@@ -173,16 +176,20 @@ export function villageGround(x, z, base) {
   if (x > -42 && z > -83) {
     const edge =
       smooth(-41, -11, x) *
-      smooth(59, 24, x) *
+      smooth(59, 30, x) *
       smooth(-82, -40, z) *
       smooth(6, -7, z);
     base = mix(base, 30.5, edge);
   }
+  // The two west houses extend beyond the original village bench.
+  if(x< -7 && z> -48)base=mix(base,30.5,smooth(-20,-14.9,x)*smooth(-48,-41.8,z)*smooth(-3,-8,z));
+  // Maya's lakeside house stands on a level bank behind the landing.
+  if(Math.abs(x+10.7)<9&&Math.abs(z+108)<8)base=mix(base,6.2,smooth(9,5.1,Math.abs(x+10.7))*smooth(8,4.5,Math.abs(z+108)));
   for (const [cx, cz, y] of benches) {
     const dx = Math.abs(x - cx - 1.5),
       dz = Math.abs(z - cz - 1.5);
     if (dx < 15 && dz < 13)
-      base = mix(base, y, smooth(15, 6.5, dx) * smooth(13, 5, dz));
+      base = mix(base, y, smooth(15, 8, dx) * smooth(13, 7.5, dz));
   }
   return base;
 }
@@ -201,5 +208,16 @@ export function surface(x, z, h, slope) {
   let stone = smooth(0.31, 0.71, slope + noise(x, z, 16) * 0.21),
     snow = smooth(0.38, 0.04, temp + Math.min(1, slope) * 0.19);
 
+  if (inTrekRegion(x,z)) {
+    const dist = trekTrailDistance(x,z);
+    const worn = 1-smooth(1.2,2.6,dist+noise(x,z,5)*.48);
+    path = Math.max(path,worn);
+    // Scree and alpine snow around the upper glacial route, while preserving
+    // the grassy village and dry trail itself. The pass and moraine are rocky.
+    const alpine=smooth(-900,-1240,z);
+    stone=Math.max(stone,Math.max(alpine*(0.50+noise(x,z,28)*0.17),.36+noise(x,z,7)*.25));
+    snow=Math.max(snow,alpine*smooth(65,120,h)*(0.72+noise(x,z,32)*0.22));
+    snow*=1-worn*.84;
+  }
   return { wet, temp, path, stone, snow };
 }

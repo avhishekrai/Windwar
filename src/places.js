@@ -1,3 +1,5 @@
+import {trekWaypoints,viewpointSite,summitApproachSite} from "./gokyoRoute.js";
+import {alpineSites} from "./himalaya.js";
 import {landmarks} from "./valleyMap.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -6,9 +8,12 @@ import { rockMaterial } from "./textures.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {buildCity} from "./city.js";
 import {district,oldTown,oldLot} from "./district.js";
-const sites = [
+export const sites = [
   ["Sunrise Ridge", 0, 0, 10],
   ...landmarks,
+  ...alpineSites,
+  ["Summit rope approach",0,-800,20],
+  ...[...trekWaypoints,viewpointSite,summitApproachSite].map(([name,x,z])=>[name,x,z,25]),
   ["The Watch Gate", 18, -36, 9],
   ["Juniper Hollow", -64, -63, 11],
   ["Old Quarter", oldTown.x, oldTown.z, 60],
@@ -16,11 +21,11 @@ const sites = [
   ["Whiteveil Falls", -155, -299, 44],
   ["Alder Lake", 0, -234, 136],
   ["The Stone Span", 154, -110, 12],
-  ["Windglass Summit", -2175, -1100, 65],
-  ["Tern Island", 4750, -525, 80],
-  ["Larch Tarn", 380, 120, 64],
+  ["Windglass Summit", -1900, -3180, 65],
+  ["Tern Ridge", 4750, -525, 80],
+  ["West Gokyo Lake", -745, -600, 150],
   ["The Old Crossing", -780, 520, 14],
-  ["Foxglove Shelter", 520, 480, 14],
+  ["Foxglove Shelter", -510, 480, 14],
 ];
 export function places(world, ui, photo) {
   buildCity(world);
@@ -98,7 +103,7 @@ export function places(world, ui, photo) {
   }
   shelter(-64, -63, false);
   shelter(154, -110, true);
-  shelter(520, 480, false);
+  shelter(-510, 480, false);
   for (let i = 0; i < 44; i++) {
     let x = -155 + (i % 2 ? 1 : -1) * (18 + rand() * 65),
       z = -303 - rand() * 42;
@@ -117,11 +122,9 @@ export function places(world, ui, photo) {
   }
   const journal = document.getElementById("journal"),
     prompt = document.getElementById("prompt");
-  let visited = new Set(
-      JSON.parse(localStorage.getItem("windward.sites") || "[]"),
-    ),
-    active,
-    notice = 0;
+  let visited=new Set(),active,notice=0;
+  try{const saved=JSON.parse(localStorage.getItem("windward.sites")||"[]");if(Array.isArray(saved))visited=new Set(saved.filter(v=>typeof v==="string"));}catch{}
+  ui.discoveredSites=()=>[...visited];
   addEventListener("keydown", (e) => {
     if (
       !ui.boat.aboard &&
@@ -140,7 +143,7 @@ export function places(world, ui, photo) {
       active = found;
       if (found && !visited.has(found[0])) {
         visited.add(found[0]);
-        localStorage.setItem("windward.sites", JSON.stringify([...visited]));
+        try{localStorage.setItem("windward.sites", JSON.stringify([...visited]));}catch{}
         notice = found === sites[0] ? 0 : 3;
       }
       journal.textContent =
@@ -152,13 +155,13 @@ export function places(world, ui, photo) {
     }
     document.getElementById("location").textContent =
       found?.[0]==="The Broken Crossing"&&ui.campInfo?.().bridge?"Blue Thread Bridge":found?.[0] ??
-      (p.y > 280
+      (ui.chore?.climb?"Everest · South Ridge":p.y > 280
         ? "The High Divide"
         : Math.hypot(p.x, p.z) > 3920
-          ? "The Outer Coast"
+          ? "Gokyo Highlands"
           : p.y < 0
             ? "Stillwater"
-            : "Alder Vale");
+            : "Gokyo Valley");
     if (!found) notice = 0;
     notice -= dt;
     prompt.textContent =

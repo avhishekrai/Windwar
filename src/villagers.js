@@ -1,4 +1,7 @@
+import { trading } from "./villageTrade.js";
 import * as T from "three";
+import {bodyBlocks} from "./peopleCollision.js";
+import {createBrain,observeBrain,finishWork,metPlayer,meetNeighbor,loadNpcMemories,snapshotBrains,npcSaveKey,goalLabel,perceivedDanger} from "./npcBrain.js";
 import { villagerRig } from "./villagerRig.js";
 const speakers = {
   aama: "Aama",
@@ -63,6 +66,14 @@ const reply = {
     "I clear the steps before the baskets come down. Wet millet husks are slippery.",
   Dipa: () => "This open Than is where our village gives thanks for the land, water and ancestors. Each Kirat community honours its own ways.",
   Kaji: () => "The carving beside the sacred stone remembers Ban Jhakri, the forest teacher of old stories. The stone and the spirit memorial have their own places.",
+  Lakpa: () => "I carry firewood before the evening rain.",
+  Sanu: () => "The millet needs water, but the roots must not stay flooded.",
+  Nawang: () => "We keep the water jars full for everyone.",
+  Rupa: () => "The children play here where we can keep an eye on them.",
+  Piku: () => "Look! I found a pretty leaf.",
+  "Nima Junior": () => "I am helping to count the baskets.",
+  "Tara Junior": () => "I like to play beside my family.",
+  Sonam: () => "I want to help carry the seeds when I grow up.",
 };
 export const npcReplyNames=Object.freeze(Object.keys(reply));
 export function npcLine(a,s,task=false,bridge=false){
@@ -78,7 +89,22 @@ export function villagers(world, ui, hero) {
     pot = new T.Vector3(9, 0, -18);
   let nearest = null,
     clock = 0;
-  function person(pt, color, name, job = "idle", visualIndex = people.length) {
+  function bodySize(a){const child=a.brain.profile.child;return child?[.215,1.08+(a.brain.profile.age-6)*.09]:[.32,1.76];}
+  world.personBlocked=(fromX,fromZ,x,y,z,r,h,ignore)=>people.some(a=>{
+    const o=a.root;if(o===ignore||!o.visible)return false;
+    const [radius,size]=bodySize(a),sleeping=!!o.userData.sleeping;
+    return bodyBlocks(fromX,fromZ,x,z,y,r,h,o.position,sleeping?radius*1.18:radius,sleeping?Math.min(.70,size):size);
+  });
+  const previousPose=ui.restorePose;
+  ui.restorePose=()=>{deals.undo();previousPose?.()};
+  const memories=loadNpcMemories(ui.npcStorage);
+  ui.saveNpcBrains=()=>{if(!ui.npcStorage||ui.titleOpen||ui.cinematic||ui.menuReplay)return;try{ui.npcStorage.setItem(npcSaveKey,JSON.stringify(snapshotBrains(people)))}catch{}};
+  ui.npcLife=()=>people.map(a=>({name:a.name,role:a.brain.profile.role,goal:a.brain.goal,reason:a.brain.reason,visits:a.brain.visits,hunger:a.brain.hunger,fatigue:a.brain.fatigue,completed:a.brain.completed}));
+  let activePlayer=null;
+  const physical=()=>!ui.cinematic&&!ui.titleOpen&&!ui.menuReplay;
+  const playerBlocks=(a,fromX,fromZ,x,y,z)=>{const [r,h]=bodySize(a);return physical()&&activePlayer&&!ui.boat?.aboard&&bodyBlocks(fromX,fromZ,x,z,y+.08,r,h-.11,activePlayer,.29,1.77);};
+  const deals=trading(world,ui,hero,people,face,playerBlocks);
+  function person(pt, color, name, job = "idle", visualIndex = people.length, family = null) {
     const root = new T.Group();
     root.name = name;
     root.position.set(pt[0], world.heightAt(...pt), pt[1]);
@@ -91,13 +117,18 @@ export function villagers(world, ui, hero) {
       index: people.length,
       visualIndex,
       job,
+      family,
       chat: 0,
+      brain:createBrain(name,people.length,memories),
       prev: root.position.clone(),
     };
     people.push(a);
+    root.userData.brain=a.brain;
+    if(family){root.userData.family={...family};root.userData.child=!!a.brain.profile.child;}
     byName.set(name, a);
     return root;
   }
+  ui.relocateNpc=(root,pt)=>{const a=people.find(n=>n.root===root);if(!a||a.released)return; a.released=true;a.pt=[...pt];a.dailyJob=a.name==="Dhanraj"?"carry":a.name==="Pema"?"sweep":"idle";root.position.set(pt[0],world.heightAt(...pt),pt[1]);a.prev.copy(root.position);};
   if (hero) {ui.speaker = (step) => byName.get(speakers[step])?.root.position;ui.cinematicActor=name=>byName.get(name)?.root;}
   function face(a, x, z, dt) {
     const r = a.root,
@@ -106,16 +137,58 @@ export function villagers(world, ui, hero) {
     r.rotation.y +=
       Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-7 * dt));
   }
+  // Bounded family courtyard: children alternate nearby waypoints under a
+  // dedicated adult's supervision and retire to their own mats before dark.
+  // This never uses the world-wide adult social or bridge pursuit routines.
+  function familyRoutine(a,dt,hour,weather){
+    const f=a.family,b=a.brain,p=a.root.position,child=!!b.profile.child;
+    const retreat=b.goal==="flee";let home=retreat||b.goal==="familyRest"||b.goal==="sleep"||b.goal==="shelter"||b.goal==="rest"||b.goal==="meal"||hour<6||hour>=18.7||weather>.60;
+    let goal=(home?f.home:f.play).slice();
+    if(child&&!home){
+      const supervisor=byName.get(f.guardian);
+      if(!supervisor||Math.hypot(p.x-supervisor.root.position.x,p.z-supervisor.root.position.z)>3.4){goal=f.home.slice();home=true;}
+      else {goal[0]+=(b.workSlot%2?-.36:.36);goal[1]+=(b.workSlot%2?.36:-.24);}
+    }
+    if(!child&&!home){goal[0]+=(b.workSlot%2?.30:-.30);goal[1]+=(b.workSlot%2?.30:-.25);}
+    // If an abnormal predator/fire reaches the protected village, still stay
+    // with the family instead of choosing a remote unsafe wilderness target.
+    if(retreat&&b.danger){
+      const safe=[f.home,...f.safe],danger=b.danger;
+      goal=safe.reduce((best,q)=>Math.hypot(q[0]-danger.x,q[1]-danger.z)>Math.hypot(best[0]-danger.x,best[1]-danger.z)?q:best,safe[0]).slice();
+    }
+    const dx=goal[0]-p.x,dz=goal[1]-p.z,dist=Math.hypot(dx,dz),[r,h]=bodySize(a);
+    if(dist>.11){
+      face(a,goal[0],goal[1],dt);
+      const step=Math.min(dist,dt*(child?(retreat?1.75:1.18):retreat?1.7:.98)*b.profile.pace);
+      for(const angle of [0,.56,-.56,1,-1,1.4,-1.4]){
+        const nx=p.x+step*(dx*Math.cos(angle)-dz*Math.sin(angle))/dist,nz=p.z+step*(dz*Math.cos(angle)+dx*Math.sin(angle))/dist;
+        if(nx<f.bounds[0]||nx>f.bounds[1]||nz<f.bounds[2]||nz>f.bounds[3])continue;
+        const gy=world.heightAt(nx,nz);
+        if(Math.abs(gy-p.y)>.24||gy<1||world.blocked?.(nx,gy+.11,nz,r,h-.11))continue;
+        if(physical()&&(playerBlocks(a,p.x,p.z,nx,gy,nz)||world.personBlocked(p.x,p.z,nx,gy+.06,nz,r,h-.08,a.root)))continue;
+        p.set(nx,gy,nz);break;
+      }
+      return "idle";
+    }
+    if(home){if(b.goal==="meal")return "eat";if(child&&retreat)return "idle";if(child)return "sit";return "idle";}
+    if(child){const g=byName.get(f.guardian);if(g)face(a,g.root.position.x,g.root.position.z,dt);return b.goal==="help"?"help":"play";}
+    const patient=people.find(q=>q.family?.guardian===a.name&&q.root.visible);
+    if(patient)face(a,patient.root.position.x,patient.root.position.z,dt);
+    if(b.goal!=="flee"){b.goal="family";b.reason="Supervising children";}
+    return a.name==="Sanu"?"sweep":"idle";
+  }
   function routine(a, dt, hour, weather, s) {
-    if (a.job === "shrine") return world.shrine?.duty(a,dt,hour,weather) || "idle";
+    if(a.family)return familyRoutine(a,dt,hour,weather);
+    const b=a.brain,goal=b.goal;
+    if (a.job === "shrine"&&goal!=="flee"&&(goal==="worship"||a.prayer?.phase==="worship"||a.prayer?.phase==="depart")) return world.shrine?.duty(a,dt,hour,goal==="worship"?weather:1) || "idle";
+    const workJob=a.dailyJob||a.job;
     const v = a.root.position,
       [x, z] = a.pt;
     const rest = hour < 5.5 || hour >= 19.5 || weather > 0.8;
     const morning = hour < 11,
       meal = hour < 8 || hour > 15;
     const cook = a.name === "Aama" && meal && s.stage < 11 && !rest;
-    const cycle = (clock + a.index * 5.37) % 32;
-    const end = cycle < 14;
+    const end = b.workSlot%2===0;
     let gx = x + (end ? 1.65 : -1.24),
       gz = z + (end ? 0.65 : -0.48);
     if (rest || s.stage >= 11) {
@@ -130,7 +203,7 @@ export function villagers(world, ui, hero) {
       gx = x - 1.35;
       gz = z + 1;
     }
-    const duty = world.farm?.care(a, hour, weather);
+    const duty = goal==="flee"?null:a.farmDuty;
     if (duty) {
       gx = duty.gx;
       gz = duty.gz;
@@ -140,54 +213,87 @@ export function villagers(world, ui, hero) {
         return "feed";
       }
     }
+    let socialPartner=null;
+    if(goal==="flee"&&b.danger){let dx=v.x-b.danger.x,dz=v.z-b.danger.z;if(Math.hypot(dx,dz)<.02){dx=Math.cos(a.index*2.4);dz=Math.sin(a.index*2.4);}const l=Math.hypot(dx,dz);gx=v.x+dx/l*5;gz=v.z+dz/l*5;}
+    else if(!duty&&!cook&&!rest){
+      if(goal==="rest"||goal==="shelter"||goal==="meal"){gx=x;gz=z;}
+      else if(goal==="watch"){gx=v.x;gz=v.z;}
+      else if(goal==="social"&&b.partner){socialPartner=people.find(n=>n.brain.id===b.partner&&n.root.visible&&!n.indoor&&!n.bedRoute&&!n.route);if(socialPartner){const q=socialPartner.root.position,dx=v.x-q.x,dz=v.z-q.z,l=Math.hypot(dx,dz)||1;gx=q.x+(dx||.01)/l*1.25;gz=q.z+dz/l*1.25;}}
+    }
     const dist = Math.hypot(gx - v.x, gz - v.z);
     if (dist > 0.07) {
       face(a, gx, gz, dt);
-      const step = Math.min(dist, dt * (a.name === "Aama" ? 0.82 : 1.13));
+      const step = Math.min(dist, dt * (goal==="flee"?2.45:(a.name === "Aama" ? 0.84 : 1.13*b.profile.pace)));
       const dx = (gx - v.x) / dist,
         dz = (gz - v.z) / dist;
-      for (const offset of [0, 0.76, -0.76, 1.27, -1.27]) {
+      const offsets=b.blockedTime>.9?[b.detour||1.27,-(b.detour||1.27),1.8,-1.8,0]:[0,.76,-.76,1.27,-1.27];let advanced=false;
+      for (const offset of offsets) {
         const nx = v.x + step * (dx * Math.cos(offset) - dz * Math.sin(offset)),
           nz = v.z + step * (dz * Math.cos(offset) + dx * Math.sin(offset)),
           h = world.heightAt(nx, nz);
         if (
           h > 0.25 &&
           Math.abs(h - v.y) < 0.32 &&
-          !world.blocked?.(nx, h + 0.24, nz, 0.22, 1.35)
+          !world.blocked?.(nx, h + 0.24, nz, 0.22, 1.35) &&
+          (!physical() || (!playerBlocks(a,v.x,v.z,nx,h,nz) && !world.personBlocked(v.x,v.z,nx,h+.08,nz,.32,1.65,a.root)))
         ) {
-          v.set(nx, h, nz);
+          v.set(nx, h, nz);advanced=true;if(offset)b.detour=offset;
           break;
         }
       }
-      return duty || (!rest && a.job === "carry") ? "carry" : "idle";
+      b.blockedTime=advanced?Math.max(0,b.blockedTime-dt*2):b.blockedTime+dt;
+      return goal==="flee"?"idle":duty || (!rest && workJob === "carry"&&goal==="work") ? "carry" : "idle";
     }
     if (cook) {
+      world.courtyardCooking=true;
       face(a, 9, -18, dt);
       return "cook";
     }
+    if(socialPartner){face(a,socialPartner.root.position.x,socialPartner.root.position.z,dt);face(socialPartner,v.x,v.z,dt);socialPartner.invite={from:a,ttl:2.1};b.socialTime=(b.socialTime||0)+dt;if(b.socialTime>3){meetNeighbor(b,socialPartner.brain);meetNeighbor(socialPartner.brain,b);b.socialTime=0;}return "social";}
+    b.socialTime=0;
+    if(goal==="meal"&&!rest&&!cook)return "eat";
+    if(goal==="watch"&&activePlayer){face(a,activePlayer.x,activePlayer.z,dt);return "idle";}
     face(a, x, z + 2, dt);
-    if (rest || s.stage >= 11 || cycle % 8 > 6.4) return "idle";
-    return morning && a.job === "carry" && !end ? "sweep" : a.job;
+    if (rest || s.stage >= 11 || goal==="rest"||goal==="shelter"||goal==="quest"||goal==="flee") return "idle";
+    return morning && workJob === "carry" && !end ? "sweep" : workJob==="shrine"?"idle":workJob;
   }
-  function tick(dt, p, s, hour, weather, o) {
+  function tick(dt, p, s, hour, weather, o,poseDt=dt) {
     clock += dt;
+    activePlayer=p;
     nearest = null;
     let best = 2.65;
     const story = speakers[s.step];
+    deals.tick(dt,p,hour,weather,story);
     for (const a of people) {
+      const v0=a.root.position,b=a.brain,pd=p.distanceTo(v0);
+      a.farmDuty=a.family?null:world.farm?.care(a,hour,weather);
+      if(physical()&&dt>0){
+        const activeStory=a.job==="special"&&!a.released?(a.name==="Dancer"?"festival":a.name==="Harka Baje"||a.name==="Dhanraj"||a.name==="Pema"?"story":"mystery"):null;
+        let partner=null,range=10;
+        if(pd<60&&b.think<=dt)for(const other of people){if(other===a||other.brain.profile.child||other.family||other.job==="special"||other.route||other.indoor||other.bedRoute||!other.root.visible||other.name===story)continue;const d=v0.distanceTo(other.root.position);if(d<range){partner=other.brain.id;range=d;}}
+        const danger=pd<80&&b.think<=dt?perceivedDanger(world,v0,9+b.profile.caution*4):null;
+        observeBrain(b,dt,{hour,weather,work:a.work,offscreen:pd>49,special:activeStory,quest:a.name===story,playerDistance:pd,care:!!a.farmDuty,worship:a.job==="shrine",partner:b.think<=dt?partner:b.partner,interesting:pd>2&&pd<7&&(b.visits===0&&b.profile.curiosity>.82||b.visits>0&&b.trust>.58&&b.social>.42),danger});
+      }
       const r = a.root,
         v = r.position,
-        crossing=world.crossing?.duty(a,dt,hour,weather,s),
+        oldX=v.x,oldY=v.y,oldZ=v.z,oldDeck=a.deckOffset,
+        crossing=!deals.trading(a)&&!a.family&&!a.indoor&&!a.bedRoute&&(b.goal!=="flee"||a.route)&&world.crossing?.duty(a,dt,hour,weather,s),
         d = p.distanceTo(v);
       if (a.job !== "special") {
-        r.visible = d < 42;
-        if (r.visible && !crossing) v.y = world.heightAt(v.x, v.z);
+        r.visible = d < (a.index>=23?29:42);
+        if (r.visible && !crossing && !a.indoor && !a.bedRoute) v.y = world.heightAt(v.x, v.z);
       }
       if (!r.visible || d > 49) {
         r.visible = false;
+        // Keep the routine on schedule even outside the animation draw distance.
+        if(a.family){if(d<75)familyRoutine(a,dt,hour,weather);a.prev.copy(v);}
+        else if(!crossing&&a.job!=="special"&&(a.bedRoute||hour>=19.6||hour<5.8)){
+          world.household?.duty(a,dt,hour,weather,story,face);
+          a.prev.copy(v);
+        }
         continue;
       }
-      const ambient = reply[a.name] && d < 2.65 && Math.abs(v.y - p.y) < 1.75;
+      const ambient = !deals.trading(a) && !a.bedRoute && reply[a.name] && d < 2.65 && Math.abs(v.y - p.y) < 1.75;
       if (
         ambient &&
         (a.name === story || (d < best && (!nearest || nearest.name !== story)))
@@ -196,19 +302,29 @@ export function villagers(world, ui, hero) {
         best = d;
       }
       a.chat = Math.max(0, a.chat - dt);
+      if(d>3.2)a.greetTime=undefined;
+      if(ambient&&d<1.75&&a.greetTime===undefined)a.greetTime=2.4+b.profile.sociability*1.4;
+      if(a.greetTime!==undefined)a.greetTime=Math.max(0,a.greetTime-dt);
+      if(a.invite){a.invite.ttl-=dt;if(a.invite.ttl<=0||a.invite.from.root.position.distanceTo(v)>2.1)a.invite=null;}
       const sceneActor=ui.cinematic&&a.name===ui.cinematicActorName&&d<6;
       const sceneSpeaking=sceneActor&&ui.cinematicSpeech?.speaker===a.name;
       const npcSpeaking=!ui.cinematic&&ui.npcSpeech?.speaker===a.name;
       const conversing =
         sceneActor || npcSpeaking || a.chat > 0 ||
-        (ambient && d < 1.75 && a.job !== "shrine") ||
+        (ambient && hour>=6 && hour<19.6 && !a.indoor && d < 1.75 && a.greetTime>0 && a.job !== "shrine") ||
         (ui.cinematic && a.name === ui.lastSpeaker && d < 4);
       let work = "idle";
-      if(crossing)work=crossing;
+      if(deals.trading(a))work=deals.act(a,dt);
+      else if(crossing)work=crossing;
+      else if(b.goal==="flee"&&(a.job!=="special"||a.released)&&!a.indoor&&!a.bedRoute)work=routine(a,dt,hour,weather,s);
       else if (conversing) {
         face(a, p.x, p.z, dt);
         work = sceneActor?(sceneSpeaking?"talk":"idle"):(npcSpeaking||a.chat > 0 || ui.cinematic ? "talk" : "idle");
-      } else if (a.job !== "special") work = routine(a, dt, hour, weather, s);
+      } else if(a.family)work=familyRoutine(a,dt,hour,weather);
+      else if(a.invite&&!a.indoor&&!a.bedRoute&&!a.farmDuty&&!["meal","rest","shelter","sleep","quest","worship"].includes(b.goal)&&a.name!==story){face(a,a.invite.from.root.position.x,a.invite.from.root.position.z,dt);work="social";}
+      else if (a.job !== "special"||a.released) work = world.household?.duty(a,dt,hour,weather,story,face) ?? routine(a, dt, hour, weather, s);
+      else if((a.name==="Pema"&&s.stage>=10)||(a.name==="Dhanraj"&&s.rescue)||(a.name==="Harka Baje"&&s.stage>=11))
+        work=world.household?.duty(a,dt,hour,weather,story,face)??(a.name==="Dhanraj"?"sweep":"idle");
       else if (a.name === "Dancer") work = "dance";
       else if (
         (a.name === "Harka Baje" && s.step === "harka") ||
@@ -217,17 +333,30 @@ export function villagers(world, ui, hero) {
       )
         work = "injured";
       else if (a.name === "Dhanraj" && s.rescue) work = "sweep";
+      // Authored bed, shrine and bridge movements yield to the player, too.
+      // Ordinary walking already tries side steps; a scripted move waits rather
+      // than clipping through the player or cutting through a wall.
+      if((v.x!==oldX||v.z!==oldZ)&&playerBlocks(a,oldX,oldZ,v.x,v.y,v.z)){
+        v.set(oldX,oldY,oldZ);a.deckOffset=oldDeck;
+        if(work!=="sleep")work="idle";
+      }
       a.work = work;
       const speed = dt
         ? Math.min(3.4, Math.hypot(v.x - a.prev.x, v.z - a.prev.z) / dt)
         : 0;
       a.prev.copy(v);
-      if (hero) {
-        a.animate ??= villagerRig(hero, r, a.visualIndex, a.name);
-        if (work === "cook") pot.y = world.heightAt(9, -18) + 0.54;
-        a.animate(dt, clock + a.index * 1.31, speed, work, d, pot, crossing ? a.bridgeReaction : null,sceneSpeaking?ui.cinematicSpeech.amount:npcSpeaking?(ui.npcSpeech.amount||0):0);
+      if(physical()&&dt>0&&speed<.12)finishWork(b,dt,work);
+      if (hero && poseDt) {
+        a.poseDebt=(a.poseDebt||0)+poseDt;
+        const interval=deals.trading(a)?0:d>31?.115:d>18?.055:0;
+        if(a.animate&&a.poseDebt<interval)continue;
+        const poseStep=a.poseDebt;a.poseDebt=0;
+        a.animate ??= villagerRig(hero, r, a.visualIndex, a.name,a);
+        if (work === "cook") pot.y = world.heightAt(9, -18) + 0.668;
+        a.animate(poseStep, clock + a.index * 1.31, speed, work, d, a.indoor && a.pot ? a.pot : pot, crossing ? a.bridgeReaction : null,sceneSpeaking?ui.cinematicSpeech.amount:npcSpeaking?(ui.npcSpeech.amount||0):0);
       }
     }
+    if(poseDt)deals.draw();
     const quest = story && byName.get(story);
     const atGoal =
       o.target &&
@@ -235,9 +364,11 @@ export function villagers(world, ui, hero) {
       !["dry", "camp", "listen", "row", "fire", "escort"].includes(s.step);
     const talkable =
       nearest && !ui.boat?.aboard && !ui.cinematic && !ui.photo && !ui.aim;
+    ui.trader=talkable && !nearest.route && !nearest.indoor && Math.abs(nearest.root.position.y-p.y)<.31 && !nearest.brain.profile.child && nearest.brain.profile.role!=="Forest figure" && !["sleep","flee","mystery"].includes(nearest.brain.goal)?nearest.brain:null;
+    ui.nearbyNpc=nearest?{name:nearest.name,role:nearest.brain.profile.role,goal:nearest.brain.goal,reason:nearest.brain.reason,label:goalLabel[nearest.brain.goal],visits:nearest.brain.visits}:null;
     ui.talkPrompt =
       talkable && (!atGoal || nearest === quest) && s.step !== "choice"
-        ? "Y   Talk to " + nearest.name
+        ? "Y   Talk to " + nearest.name + "  |  " + goalLabel[nearest.brain.goal] + (nearest.brain.visits>0?"  ·  Familiar":"")
         : "";
   }
   ui.endNpcChat = name => { const a=byName.get(name);if(a)a.chat=0; };
@@ -258,6 +389,7 @@ export function villagers(world, ui, hero) {
     )
       return;
     a.chat = 4.7;
+    metPlayer(a.brain,s.respect??0);ui.saveNpcBrains?.();
     ui.lastSpeaker = a.name;
     ui.meet?.(a.name);
     const en=npcLine(a,s,!!task,!!ui.campInfo?.().bridge);

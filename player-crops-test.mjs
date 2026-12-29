@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import * as T from "three";
+import {milletBed} from "./src/harvestAssets.js";
+import {playerCrops,validCropPlots,advanceCrop} from "./src/playerCrops.js";
+function setup(store={}){
+ const scene=new T.Scene(),world={scene,heightAt:()=>30.5,blocked:()=>false};
+ const h=new T.Group();h.position.set(12.5,30.5,-22.12);scene.add(h);
+ for(const z of [-25,-23.86,-22.72]){
+  const bed=milletBed(z*100);bed.position.set(12.5,30.5,z);scene.add(bed);
+ }
+ const other=milletBed(123);other.position.set(24,30.5,-30);scene.add(other);
+ const hero={root:h,boneByName:{},setVisualGrip(){}};
+ const ui={restorePose(){},boat:{aboard:false}};
+ const messages=[];let saves=0;
+ const crop=playerCrops(world,hero,ui,store,()=>saves++,s=>messages.push(s));
+ const step=(dt=.05,enabled=true,rain=0)=>{ui.restorePose();crop.update(dt,enabled,rain);};
+ const settle=()=>{for(let i=0;i<125;i++){if(ui.chore&&!ui.chore.started)h.position.copy(ui.chore.goal);step();if(!ui.chore)break;}assert(!ui.chore,"Action must finish and release input");};
+ step();
+ return {scene,world,hero,ui,store,messages,crop,other,step,settle,saves:()=>saves};
+}
+const g=setup(),{ui,store,crop,step,settle,hero}=g,plots=crop.plots();
+assert.equal(plots.length,3);assert.equal(plots[0].state.planted,false);assert.equal(plots[1].state.growth,1);
+assert.equal(store.seeds,6);assert.equal(store.water,0);assert(validCropPlots(store.cropPlots));
+assert(plots[0].instances.every(x=>!x.mesh.visible));
+assert(g.other.children.some(x=>x.isInstancedMesh&&x.visible));
+assert.match(ui.cropHint,/Plant/);
+crop.begin("Digit1");assert(ui.chore?.crop);step();crop.cancel();assert(!ui.chore);assert.equal(store.seeds,6);assert(!plots[0].state.planted);
+crop.begin("Digit1");settle();assert.equal(store.seeds,5);assert(plots[0].state.planted);
+assert(plots[0].instances.some(x=>!x.head&&x.mesh.visible));
+assert(plots[0].instances.every(x=>!x.head||!x.mesh.visible));
+crop.begin("Digit2");assert(!ui.chore);assert.match(g.messages.at(-1),/Collect water/);
+store.water=3;crop.begin("Digit2");settle();assert.equal(store.water,2);assert.equal(plots[0].state.moisture,1);
+for(let i=0;i<960;i++)step(.1);
+assert.equal(plots[0].state.growth,1);
+assert(plots[0].instances.some(x=>x.head&&!x.low&&x.mesh.visible));
+crop.begin("Digit3");settle();assert.equal(store.millet,6);assert.equal(store.seeds,7);assert(!plots[0].state.planted);assert.equal(store.dokoCarrying,true);
+step();const basket=g.scene.getObjectByName("Player harvested millet doko");assert(basket.visible);
+ui.aim=true;step();assert(!basket.visible);ui.aim=false;
+ui.boat.aboard=true;step();assert(!basket.visible);ui.boat.aboard=false;
+step();assert(basket.visible);crop.stow();assert(!store.dokoCarrying);assert(!basket.visible);
+const foreign={foreign:true};ui.chore=foreign;crop.cancel();assert.equal(ui.chore,foreign);ui.chore=null;
+hero.root.position.set(3,30.5,3);crop.begin("Digit3");assert(store.dokoCarrying);step();assert(basket.visible);
+const json=JSON.parse(JSON.stringify(store));const loaded=setup(json);
+assert.equal(loaded.store.millet,6);assert.equal(loaded.store.water,2);assert.equal(loaded.store.seeds,7);
+assert.equal(loaded.crop.plots()[0].state.planted,false);assert(loaded.store.dokoCarrying);
+const dry={planted:true,growth:.1,moisture:0};advanceCrop(dry,10,0);assert.equal(dry.growth,.1);
+advanceCrop(dry,10,.9);assert(dry.moisture>.2&&dry.growth>.1);
+assert(!validCropPlots({"bad":{planted:true,growth:1,moisture:0}}));assert(!validCropPlots({"12.50,-22.72":{planted:true,growth:99,moisture:0}}));
+assert(g.saves()>4);
+console.log("Farming: three real player beds, sow/water/rain/dry/grow/harvest; cancel atomicity, carried woven doko, bow/boat prop visibility, save roundtrip verified.");

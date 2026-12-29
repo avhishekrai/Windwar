@@ -1,3 +1,5 @@
+import { createSnow } from "./alpineSnow.js";
+import {updateSnow,snowLiftAt} from "./snowAccumulation.js";
 ﻿import * as T from "three";
 import { random, smooth, trail } from "./land.js";
 import { clock } from "./material.js";
@@ -30,7 +32,7 @@ function particles(scene, n, size, color, line = false) {
 }
 export function life(world, audio) {
   const scene = world.scene,
-    snow = particles(scene, 2500, 0.075, 0xf3fbff),
+    snow = createSnow(scene,world),
     dust = particles(scene, 290, 0.024, 0xffeb91),
     birds = particles(scene, 30, 0, 0x172732, true),
     fireflies = particles(scene, 72, .045, 0xffda71);
@@ -62,40 +64,28 @@ export function life(world, audio) {
     index = 0,
     flash = 0,
     thunder = -1;
+
   return (p, state, day, weather, dt) => {
     let t = clock.value,
-      intensity = smooth(0.51, 0.98, weather),
-      cold = p.y > 248;
-    snow.visible = cold && intensity > 0.01;
-    for (let obj of [snow, dust]) {
-      if (!obj.visible) continue;
-      let a = obj.geometry.attributes.position,
-        drizzle = false,
-        air = obj === dust;
-      let count = air
-        ? a.count
-        : Math.floor((drizzle ? a.count / 2 : a.count) * intensity);
-      obj.geometry.setDrawRange(0, drizzle ? count * 2 : count);
-      obj.position.copy(p);
-      for (let i = 0; i < count; i++) {
-        let [x, y, z] = seeds[i];
-        let X = ((x + t * (air ? 0.22 : weather * 4)) % 40) - 20,
-          Y = 26 - ((y + t * (drizzle ? 21 : air ? 0.18 : 1.55)) % 26) - 8,
-          Z = z - 20;
-        if (air) {
-          Y = Y * 0.25 + Math.sin(t + i) * 0.46;
-          X += Math.sin(t * 0.8 + i);
-        }
-        if (drizzle) {
-          a.setXYZ(2 * i, X, Y, Z);
-          a.setXYZ(2 * i + 1, X - 0.075, Y + 0.48, Z);
-        } else a.setXYZ(i, X, Y, Z);
+      gust=world.squall||0,
+      intensity = Math.max(gust,smooth(0.51, 0.98, weather)),
+      alpine = !!world.alpineTrek,
+      cold = alpine || p.y > 248 || gust>.12;
+    updateSnow(world,p,weather,gust,day,dt);
+    snow(p,weather,gust,dt,cold,alpine,world.gust||0);
+    dust.visible=!alpine;
+    if(dust.visible){
+      const a=dust.geometry.attributes.position;
+      dust.position.copy(p);
+      for(let i=0;i<a.count;i++){
+        const [x,y,z]=seeds[i];
+        a.setXYZ(i,((x+t*.22)%40)-20+Math.sin(t*.8+i), (18-((y+t*.18)%26))*.25+Math.sin(t+i)*.46,z-20);
       }
-      a.needsUpdate = true;
+      a.needsUpdate=true;
     }
     dust.material.opacity = (0.48 + (1 - day) * 0.44) * (1 - intensity);
     dust.material.size = 0.027 + (1 - day) * 0.037;
-    fireflies.visible = day < .63 && weather < .55 && p.y < 160;
+    fireflies.visible = !alpine && day < .63 && weather < .55 && p.y < 160;
     if(fireflies.visible){
       const glow=fireflies.geometry.attributes.position;
       fireflies.position.copy(p);
@@ -122,7 +112,7 @@ export function life(world, audio) {
       state.grounded &&
       state.moving &&
       last.distanceTo(p) > 0.81 &&
-      (p.y > 245 || p.y < 4 || Math.abs(p.x - trail(p.z)) < 1.65)
+      (alpine || p.y > 245 || p.y < 4 || Math.abs(p.x - trail(p.z)) < 1.65)
     ) {
       let foot = steps[index++ % steps.length],
         side = index % 2 ? 0.115 : -0.115;
@@ -135,7 +125,7 @@ export function life(world, audio) {
           0.05,
           h - world.sample(x, z + 0.05).h,
         ).normalize();
-      foot.position.set(x, h + 0.013, z);
+      foot.position.set(x, h + 0.013 + snowLiftAt({x,y:h,z},n.y), z);
       foot.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n);
       foot.rotateZ(heading);
       foot.visible = true;
@@ -148,14 +138,14 @@ export function life(world, audio) {
         if (foot.material.opacity < 0) foot.visible = false;
       }
     timer -= dt;
-    if (timer < 0 && weather > 0.91) {
+    if (!alpine && timer < 0 && weather > 0.91) {
       timer = 7 + rng() * 18;
       flash = 6;
       thunder = 0.9 + rng() * 2;
     }
-    if (thunder > 0 && (thunder -= dt) <= 0) audio.thunder();
+    if(alpine){thunder=-1;flash=0;} else if (thunder > 0 && (thunder -= dt) <= 0) audio.thunder();
     flash *= Math.exp(-dt * 13);
-    audio.update(p, state, day, weather, dt);
+    audio.update(p, state, day, Math.max(weather,gust), dt, alpine);
     return flash;
   };
 }

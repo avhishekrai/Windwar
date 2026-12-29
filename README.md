@@ -11,13 +11,21 @@ A local WebGL 2 exploration game. The Vite entry is index.html. The long origina
 - All runtime assets are included. The optimized tree GLB replaces the 124 MB authoring GLB; the raw original FBX files, duplicate source models and local backups remain on the owner's computer. Conversion scripts and original-source hash reports are provided; raw source files can be placed in the project locally for optional re-import and provenance validation.
 - Asset licenses: this is a noncommercial game because the deer and boar assets are CC BY-NC 4.0. Bear model by WildMesh 3D, [Realistic Animated Bear 3D Model](https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); model integrated with game animation. Optimized trees by Nicholas-3D, [More Realistic Trees Free!](https://sketchfab.com/3d-models/more-realistic-trees-free-b5b506fc4f5d4af9b546283bdf0c6a15), CC BY 4.0, geometry/materials simplified. See `public/wildlife-audio/LICENSES.txt` and `src/sierra/LICENSE`, and additional in-game credits. User-supplied assets and third-party assets retain their respective rights; this repo does not grant blanket rights to redistribute them separately.
 
+## Offline file size
+
+Run `npm run package` after editing the game. The exporter prints the resulting size in MiB and warns at 95 MiB. It keeps the previous file if the new build reaches 100 MiB. The GitHub limit applies to each file separately.
+
+The standalone HTML contains a lossless seven-bit UTF-8 encoding of the resources and gzip-compressed game code. The build decodes every block and checks its bytes before writing. The browser creates local blob URLs that remain valid for the life of the page. No local server or network is needed. Edit the sources and rebuild, since text editors can damage the binary payload if they reformat the generated HTML.
+
+Use `node perf-browser.mjs` on Windows with Chrome to test offline startup in a fresh profile.
+
 ## Greyhaven and the Old Quarter
 
-Cross Alder Lake or use the pause menu to visit either district. Press G near gold cases inside the Old Quarter shops to collect supplies. The street model is [Abandoned City Street for Games](https://sketchfab.com/3d-models/abandoned-city-street-for-games-0232bce6a27d477c947b6ef4e985fff2) by dasy444, Sketchfab Standard. The game uses a compressed runtime copy with doors and interiors added during loading.
+Cross Alder Lake or use the pause menu to visit either district. Press G near gold cases inside the Old Quarter shops to collect supplies. The Old Quarter now uses original procedural weathered architecture and PBR textures. All eleven existing shop interiors, doorways, supply cases and save IDs are preserved.
 
 Press F to craft a torch for two wood and F again to throw it. Wind carries fire through vegetation and rain puts it out. Enter water to extinguish burning clothing. Wildlife flees and seeks nearby water when burning.
 
-The build uses old-quarter.glb and src/torchMotion.js. To regenerate them locally from the supplied originals, run node optimize-city.mjs with FFmpeg on PATH and node prepare-torch.mjs.
+The build generates the Old Quarter directly from src/originalQuarter.js. To regenerate the supplied torch animation locally, run node prepare-torch.mjs.
 
 ## The Alder Expedition
 
@@ -45,7 +53,7 @@ The animated deer use the supplied portrait in `public/spotted-stag.png` as a te
 
 Watch for deer and red foxes near Sunrise Ridge and across the lower slopes. Sprinting alerts animals earlier. Crouch with Ctrl to approach quietly. A full draw with the starter bow can bring down a deer in one shot. Lighter hits make it stagger and flee. Upgrades reduce the draw needed for a one-shot kill. Stand within 2.35 m of a fallen animal. Press R for each arrow or G to harvest meat and one hide. X cancels the action. Arrows stay where they hit as animals move or fall. Fallen animals and embedded arrows remain until their area unloads.
 
-Start with an ash bow, 12 arrows and 14 wood. Press G near fallen branches to gather four wood. Branch piles replenish after 90 seconds. The bow rests on the left side of the backpack. Right-click to unsling it and aim over the shoulder, move the mouse to line up the shot, then hold the left mouse button and release to shoot. Right-click again to cancel a draw and return the bow to the pack. The ring shows draw strength. When aiming and after each shot, the character reaches into the back quiver and nocks an arrow. Hold the left button during the reach to draw as soon as the arrow is seated. The quiver shows up to twelve arrows. The HUD includes any extras and the arrow you are holding. Use V to switch to first person if desired. C crafts six arrows for two wood. U upgrades to a hunting bow for six wood and then a recurve bow for twelve. A hide reduces the next cost by two wood.
+New games start with 14 wood, no bow and no arrows. Press U to craft an Ash bow and quiver for 4 wood, then C to craft six arrows for 2 wood. Kiran carves and strings the bow before stowing it, then trims and fletches six shafts at a time. Press X to cancel before completion and keep the materials. Existing saves keep their equipment. Press G near fallen branches to gather four wood. Branch piles replenish after 90 seconds. The bow rests on the left side of the backpack. Right-click to unsling it and aim over the shoulder, move the mouse to line up the shot, then hold the left mouse button and release to shoot. Right-click again to cancel a draw and return the bow to the pack. The ring shows draw strength. When aiming and after each shot, the character reaches into the back quiver and nocks an arrow. Hold the left button during the reach to draw as soon as the arrow is seated. The quiver shows up to twelve arrows. The HUD includes any extras and the arrow you are holding. Use V to switch to first person if desired. C crafts six arrows for two wood. U upgrades to a hunting bow for six wood and then a recurve bow for twelve. A hide reduces the next cost by two wood.
 
 B previews one shelter on dry, clear terrain. Move or turn to adjust, then press B again to spend ten wood or X to cancel. Press B within ten metres of your home to upgrade to a cabin for twelve wood and a lodge for twenty. Esc opens Return to camp. Home, inventory, and upgrades are saved locally per browser and origin. A file opened directly and a localhost game can have separate saves.
 
@@ -81,7 +89,7 @@ H hides the interface. P toggles photo mode. E frames a discovered site. Orbit a
 
 ## Poly Haven materials
 
-The game ships with 12 local 1K JPEG maps from four CC0 materials. The source pages are [Pine Bark](https://polyhaven.com/a/pine_bark), [Grass Ground](https://polyhaven.com/a/grass_ground), [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) and [Rock 01](https://polyhaven.com/a/rock_01). Each set supplies diffuse color, OpenGL normals and packed ambient occlusion, roughness and metallic channels. The ground shader blends scans with the generated terrain by slope, altitude and distance. Foliage and terrain geometry are still procedural.
+The game ships with 24 local 1K JPEG maps from eight CC0 materials. The source pages are [Pine Bark](https://polyhaven.com/a/pine_bark), [Grass Ground](https://polyhaven.com/a/grass_ground), [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) and [Rock 01](https://polyhaven.com/a/rock_01). Village houses and player cabins use [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks), [Clay Plaster](https://polyhaven.com/a/clay_plaster), [Rustic Stone Wall](https://polyhaven.com/a/rustic_stone_wall) and [Roof Slates 02](https://polyhaven.com/a/roof_slates_02). Each set supplies diffuse color, OpenGL normals and packed ambient occlusion, roughness and metallic channels. The ground shader blends scans with the generated terrain by slope, altitude and distance. Foliage and terrain geometry are still procedural.
 
 The files are in public/polyhaven/. The package script checks them against polyhaven.json, then embeds them in the standalone game. No network connection to Poly Haven is needed to play. The optional import-textures.mjs script downloads missing maps from the official API.
 
@@ -125,3 +133,25 @@ First launch now shows a loading screen with verified world-generation progress,
 ## Title menu and village conversation audio
 
 At launch, New Game, Continue Game and Chapters are available on the title screen. Starting a new game with existing progress asks for confirmation and writes a recoverable archive first; only Windward progress is reset, not settings or other browser data. Continue resumes the current campaign and its last validated ground checkpoint. Chapters display all 12 story chapters with completed/current/locked status and access to the saved chapter and opening replay. An archive can be restored from the title menu. Return to title is in the pause menu. Normal NPC interaction (Y) now plays 38 locally recorded Nepali dialogue variants from a compact Opus sprite, using bilingual subtitles, positional volume/pan and speech-driven mouth motion. Dialogue does not overlap a cutscene or stack on repeated interaction; it stops when leaving the speaker, pausing, or returning to title. The sprite and timing manifest are embedded in the offline game. Voices are generated Nepali speech, not recordings of real NPC performers.
+
+## Visiting village homes
+
+Meet the resident with Y to unlock the front door. In the kitchen, K cooks one egg, milk portion or piece of meat. Lighting a cold chulo costs one wood. Cancelling with X keeps the ingredient. Press N to eat. Z rests on the low stool or sleeps beside the bed in the room on the left. Press X to stand or wake. Sprinting drains stamina. Rest restores stamina and health. The player and residents remove their shoes and unfold their blankets before sleep. They fold the covers and put their shoes back on before standing up. Sleep advances the clock to 06:00 and wakes you automatically. Press X to get up early. Each resident has a private bed. Villagers and livestock settle at night and return to their routines at dawn.
+
+## Local gameplay polish
+Press O or click Map to open a north-up topographic field map. It pauses gameplay, shows the current objective, Kiran, the camp, boat and discovered landmarks, and provides player/objective centering and zoom. Imported saves are validated and backed up before replacement. Replaying the opening from safe dry ground restores the previous position and does not advance mission progress.
+
+Mission interaction hints now take priority when a required objective is within reach, and missing meal ingredients guide you to the farm or hearth. Sound, mouse sensitivity and weather preferences survive graphics reloads. Hidden browser tabs pause simulation.
+
+### Story expedition (chapters 13–15)
+
+Complete the original twelve Kirat chapters. Read Baje's journal at the communal hearth, then leave at the marked village trail (Y). The game brings you to Gokyo. Visit Thagnak, Cho La, Dzongla, Lobuche, Gorak Shep and Everest Base Camp in order. Nims Dai appears after the last stop; speak with Y, follow him to the orange fixed rope, clip in with 8, ascend with W, and inspect the blue-thread survey case at the summit with Y. Hold S to descend to the station, unclip with 8, and press 9 to return to Baje. The clue and progress are saved. The title-menu travel shortcuts are for free exploration only after all fifteen chapters are complete. The route, story and survey case are fictionalized gameplay, not real climbing guidance.
+
+### Himalayan terrain credits
+
+- [Lagos de Gokyo, Solukhumbu, Nepal](https://sketchfab.com/3d-models/lagos-de-gokyo-solukhumbu-nepal-f76ad44272964b34b3e321505bebdf61) by [CMPLab](https://sketchfab.com/secad), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Mount Everest and Mountains – Tibet & Nepal](https://sketchfab.com/3d-models/mount-everest-and-mountains-tibet-nepal-e086183da4854416a606dc4f3bbea3ae) by [Nate Loper](https://sketchfab.com/arizonaguide), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The elevation meshes were resampled, quantized and blended into the game terrain; imagery was converted into a compact texture atlas. The playable game includes only the derived runtime data, not the original GLB conversion inputs. The compressed route and all story events are fictional gameplay.
+
+Nims Dai's expedition role is a fictional game portrayal and does not imply endorsement. The supplied Base Camp quotation is distinguished in-game from the original, synthesized trail dialogue; no additional recordings are presented as his real speech.

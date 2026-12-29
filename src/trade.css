@@ -1,0 +1,117 @@
+#barter {
+  box-sizing: border-box;
+  width: min(880px, 95vw);
+  max-height: 92vh;
+  padding: clamp(14px, 3vw, 32px);
+  background: #132526;
+  color: #f6efdc;
+  border: 1px solid #b89862;
+  border-radius: 9px;
+  font: 15px/1.45 system-ui;
+  box-shadow: 0 22px 72px #0009;
+}
+#barter::backdrop {
+  background: #061214ad;
+}
+#barter :is(header, nav, .lot) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#barter header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #ffffff32;
+}
+#barter :is(header > div, .lot > div) {
+  flex: 1;
+}
+#barter :is(h2, h3) {
+  font: bold 32px Georgia;
+  margin: 4px 0;
+}
+#barter h3 {
+  font-size: 22px;
+}
+#barter :is(small, strong, footer) {
+  color: #edcc8e;
+}
+#barter small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+  font-weight: bold;
+}
+#barter .exchange {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 26px;
+  margin: 18px 0;
+}
+#barter section {
+  max-height: 55vh;
+  overflow: auto;
+  scrollbar-color: #ba9a62 #192e30;
+  padding-right: 10px;
+}
+#barter nav {
+  position: sticky;
+  top: 0;
+  background: #132526;
+  padding: 4px 0 10px;
+}
+#barter nav span {
+  margin-left: auto;
+  font-size: 13px;
+}
+#barter .lot {
+  border-top: 1px solid #ffffff20;
+  padding: 10px 0;
+}
+#barter .lot div div,
+#barter aside {
+  color: #c2cebf;
+  font-size: 13px;
+}
+#barter aside small:not(:first-child) {
+  margin: 20px 0 7px;
+}
+#barter progress {
+  width: 100%;
+  accent-color: #e6bd76;
+}
+#barter button {
+  background: #243c3b;
+  border: 1px solid #aa9d78;
+  color: #ffedcb;
+  padding: 9px 13px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+}
+#barter aside button {
+  width: 100%;
+  margin: 3px 0;
+}
+#barter button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+#barter button:is(.gold, :enabled:hover) {
+  background: #eeca84;
+  color: #192928;
+}
+#barter footer {
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  #barter .exchange {
+    grid-template-columns: 1fr;
+  }
+  #barter section {
+    max-height: 39vh;
+  }
+  #barter h2 {
+    font-size: 23px;
+  }
+}

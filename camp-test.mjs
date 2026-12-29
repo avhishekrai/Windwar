@@ -22,9 +22,11 @@ globalThis.document = {
     }),
   }),
 };
+const testRack=process.argv.includes('--rack');
+const testHome=testRack||process.argv.includes('--home');
 let data;
 globalThis.localStorage = {
-  getItem: () => null,
+  getItem: key => testHome&&key==='windward.camp.1'?JSON.stringify({wood:14,eggs:1,level:0,bow:testRack?1:0,arrows:testRack?6:0,hides:0,used:{}}):null,
   setItem: (_, s) => (data = JSON.parse(s)),
 };
 let now = 10000;
@@ -88,7 +90,7 @@ function key(letter, type = "keydown") {
   step();
 }
 step();
-if (process.argv.includes("--bridge")) {
+if (testHome || process.argv.includes("--everest") || process.argv.includes("--trade") || process.argv.includes("--bridge")) {
   const { height, crossingHeight: H } = await import("./src/land.js");
   const { valley } = await import("./src/valley.js");
   world.landmarks = [];
@@ -104,6 +106,137 @@ if (process.argv.includes("--bridge")) {
   const { controls } = await import("./src/control.js");
   const input = controls(hero, camera, world, events, ui);
   const tick = valley(world, ui, {}, hero);
+  if(process.argv.includes("--everest")){
+    const {everest}=await import("./src/everest.js");
+    const {baseZ,topZ,lineX}=await import("./src/summitRoute.js");
+    const {wildlifeAllowed}=await import("./src/valleyMap.js");
+    for(let z=baseZ+1;z>=topZ;z--)assert(!wildlifeAllowed(lineX(z),z));
+    const hud={classList:{toggle(){}}};
+    const kit=everest(world,hero,ui,input,hud);
+    const frame=(weather=0)=>{const state=input.update(.05);kit.update(.05,weather);update(.05,state,1,weather);hero.syncVisual();};
+    input.reset(0,baseZ+1);frame();kit.toggle();assert(ui.chore?.climb);
+    const axe=scene.getObjectByName("Everest ice axe");
+    input.keys.add("KeyW");for(let i=0;i<100;i++)frame();
+    assert(axe.visible&&root.position.z<baseZ-3&&kit.oxygen>97);
+    const o=kit.oxygen;
+    input.keys.clear();const z=root.position.z;frame();assert.equal(root.position.z,z);
+    let steps=0;
+    while(root.position.z>topZ&&++steps<30000){
+      ui.chore.advance(.05,1);
+      if(steps%200===0){frame(1);assert(axe.position.toArray().every(Number.isFinite));}
+    }
+    assert.equal(root.position.z,topZ);frame(1);
+    const {makeCheckpoint,openGround}=await import("./src/mainMenu.js");
+    const save=makeCheckpoint(world,root.position,{grounded:true,az:0},ui.boat,ui);
+    assert(save?.line&&openGround(world,save));
+    assert(!openGround(world,{...save,x:76}));
+    assert(kit.oxygen<o-45&&kit.storm>.7);assert(hud.textContent.includes("SUMMIT"));
+    assert(Math.abs(root.position.x-lineX(topZ))<.1);
+    input.keys.add("KeyS");for(let i=0;i<36;i++)frame();
+    assert(root.position.z>topZ+1);kit.toggle();assert(!ui.chore&&!axe.visible);
+    input.reset();frame();assert(!ui.chore&&kit.storm===0);
+    console.log("Everest approach, gear, climbing, pause, summit, oxygen, storm, descent and clipping out passed",steps);
+    process.exit(0);
+  }
+  if(process.argv.includes("--trade")){
+    const aama=scene.getObjectByName("Aama");
+    const stepTrade=()=>{
+      const state=input.update(.05);update(.05,state,1);
+      tick(.05,root.position,{step:"bag",stage:1},{distance:20},0,10);
+      hero.syncVisual();
+    };
+    for(const distance of [.71,2.2]){
+      input.reset(aama.position.x,aama.position.z+distance);
+      stepTrade();
+      assert(ui.trader,"Nearby trader available");
+      const m=ui.market(ui.trader),start=m.store.wood;
+      assert(m.order(m.brain,"wood",1,false,()=>m.trade("wood",false)));
+      let spacing;
+      for(let i=0;i<115;i++){
+        stepTrade();
+        if(ui.chore?.exchange && ui.chore.t>.9)spacing=root.position.distanceTo(aama.position);
+      }
+      assert(!ui.chore&&m.store.wood===start-1,"Sale settled");
+      assert(spacing>.91&&spacing<1.17,"Trade reach "+spacing);
+    }
+    console.log("Close and distant trade approaches with actual player controls passed.");
+    process.exit(0);
+  }
+  if(testHome){
+  // Route from the central aisle to the new sleeping wing and test both rest actions.
+  const previousBlock=world.blocked;
+  world.blocked=(...args)=>world.houseBlock(...args)||previousBlock(...args);
+  const interact=key=>events.dispatchEvent(Object.assign(new Event("keydown"),{code:"Key"+key}));
+  const advanceHouse=n=>{for(let i=0;i<n;i++){
+    const state=input.update(.05);update(.05,state,1);
+    tick(.05,root.position,{step:"bag",stage:1},{distance:20},0,12);
+    hero.syncVisual();
+  }};
+  // Walk onto the veranda from the left side, then leave by its front steps.
+  input.reset(1.58,-22.76);advanceHouse(3);
+  interact("D");advanceHouse(15);
+  events.dispatchEvent(Object.assign(new Event("keyup"),{code:"KeyD"}));
+  advanceHouse(3);
+  assert(root.position.x>2.72&&root.position.x<3.32&&Math.abs(root.position.y-30.67)<.02,"Open veranda side");
+  interact("S");advanceHouse(18);
+  events.dispatchEvent(Object.assign(new Event("keyup"),{code:"KeyS"}));
+  assert(root.position.z>-21.55,"Veranda front exit");
+  assert(world.houseBlock(4.5,30.86,-21.94,.29,1.47),"Rail remains solid");
+  for(let x=8;x>=4;x-=.1)assert(!world.houseBlock(x,30.94,-24.6,.29,1.47),"bedroom path");
+  const guestQuilt=world.household.doors[0].quilt.mesh;
+  const boots=actor=>{
+    const kit=actor.getObjectByName("Bedside shoes and socks");
+    return kit?.visible?kit.children.filter(o=>o.name==="Removed shoe"&&o.visible).length:0;
+  };
+  const originalSkin=hero.visual.mesh.geometry;
+  input.reset(4.08,-25.15);advanceHouse(5);interact("Z");advanceHouse(46);
+  if(testRack)assert(ui.chore?.rack?.active,"Taking gear off");else assert.equal(boots(root),1,"One shoe off at a time");
+  interact("X");advanceHouse(testRack?100:55);
+  assert.equal(boots(root),0);assert.equal(hero.visual.mesh.geometry,originalSkin);
+  for(const [x,z,kind] of [[8.26,-24.15,"seat"],[4.64,-24.54,"bed"]]){
+    input.reset(x,z);advanceHouse(6);
+    ui.stamina=12;ui.combat.health=44;
+    interact("Z");advanceHouse(kind==="bed"?(testRack?310:174):88);
+    assert.equal(ui.chore?.kind,kind);
+    if(testRack&&kind==="bed"){assert.equal(ui.chore.rack.phase,"bed");assert(world.household.doors[0].house.children.some(o=>o.visible&&Math.abs(o.position.x+2.43)<.001));}
+    assert.equal(boots(root),kind==="bed"?2:0);
+    assert.equal(guestQuilt.userData.cover,kind==="bed"?1:0);
+    assert(ui.combat.health>44&&ui.stamina>50);
+    assert(hero.root.visible,"camera keeps character in view");
+    assert(Number.isFinite(hero.boneByName.head.getWorldPosition(new T.Vector3()).y));
+    interact("X");advanceHouse(kind==="bed"?(testRack?285:139):56);
+    assert(!ui.chore);
+    assert.equal(boots(root),0);assert.equal(guestQuilt.userData.cover,0);
+    assert.equal(hero.visual.mesh.geometry,originalSkin);
+  }
+  const {sleepClock}=await import("./src/night.js");
+  let hour=20.5,sawNight=false;
+  input.reset(4.08,-25.15);advanceHouse(5);interact("Z");
+  for(let i=0;i<(testRack?850:555);i++){
+    hour=sleepClock(hour,ui.chore,.05);
+    const state=input.update(.05);update(.05,state,1);
+    tick(.05,root.position,{step:"bag",stage:1},{distance:20},0,hour);
+    if(testRack&&sawNight&&!ui.chore)break;
+    if(hour<4&&scene.getObjectByName("Aama").userData.sleeping&&boots(scene.getObjectByName("Aama"))===2&&world.household.doors[0].beds[0].quilt.mesh.userData.cover===1)sawNight=true;
+  }
+  assert(sawNight&&hour>=6&&hour<(testRack?6.16:6.1)&&!ui.chore,"Sleep until morning, wake automatically");
+  assert(!scene.getObjectByName("Aama").userData.sleeping);
+  assert.equal(boots(scene.getObjectByName("Aama")),0);
+  assert.equal(world.household.doors[0].beds[0].quilt.mesh.userData.cover,0);
+  console.log("Veranda access and overnight player and resident cycle passed.");
+  input.reset(8.18,-25.18);advanceHouse(5);
+  interact("K");advanceHouse(34);
+  assert.equal(ui.chore?.kind,"cook");
+  interact("X");advanceHouse(28);
+  assert.equal(data.eggs,1);assert.equal(data.cooked,0);
+  interact("K");advanceHouse(130);
+  assert.equal(data.eggs,0);assert.equal(data.cooked,1);assert.equal(data.mealsCooked,1);
+  assert.equal(data.wood,13,"Use existing embers for second attempt");
+  world.blocked=previousBlock;
+  ui.combat.health=100;
+  console.log("Bedroom approach, animated stool and bed, recovery and standing up passed.");
+  process.exit(0);
+  }
   input.reset(36, -82);
   let seen = new Set(), grips = new Set(), maxGripError=0;
   function run(n) {
@@ -279,6 +412,74 @@ if (process.argv.includes("--bridge")) {
   console.log("Saved deck, isolated far bank and all four villagers passed.");
   process.exit(0);
 }
+// A new game starts without archery gear. Craft before testing the existing draw cycle.
+assert.equal(ui.campInfo().bow,0);
+assert.equal(ui.campInfo().arrows,0);
+assert.equal(scene.getObjectByName("Back quiver").visible,false);
+assert.equal(scene.getObjectByName("Bow sling").visible,false);
+assert.equal(scene.getObjectByName("Held bow").visible,false);
+mouse("mousedown",2);
+assert.ok(!ui.aim);
+key("C");
+assert.equal(ui.campInfo().wood,14);
+assert.equal(ui.campInfo().arrows,0);
+// Keep the archery targets at their test positions while the crafting clock advances.
+const advanceAnimals=animals.update;
+animals.update=()=>{};
+function finishCraft(){
+  let n=0;
+  while(ui.chore&&n++<160){
+    step();
+    if(!ui.chore)break;
+    const job=ui.chore;
+    const point=m=>m.getWorldPosition(new T.Vector3());
+    if(job.arrows&&job.t>4.27&&job.count===0){
+      const stored=scene.getObjectByName("Stored shafts");
+      const matrix=new T.Matrix4();
+      stored.getMatrixAt(0,matrix);
+      const tip=scene.getObjectByName("Crafted shaft 1").children[0];
+      assert.ok(point(tip).distanceTo(stored.localToWorld(new T.Vector3().setFromMatrixPosition(matrix)))<.002,"shaft must finish in the actual quiver slot");
+    }
+    if(!job.arrows&&job.t>5.35){
+      assert.ok(point(scene.getObjectByName("Held bow")).distanceTo(point(scene.getObjectByName("Bow sling")))<.002,"bow must land on its mount");
+    }
+  }
+  assert.ok(!ui.chore,"craft should finish");
+  step();
+}
+key("U");
+for(let i=0;i<24;i++)step();
+assert.ok(scene.getObjectByName("Carving knife").visible);
+assert.ok(scene.getObjectByName("Held bow").visible);
+assert.equal(ui.campInfo().wood,14);
+key("X");
+assert.ok(!ui.chore);
+assert.equal(ui.campInfo().bow,0);
+assert.equal(ui.campInfo().wood,14);
+assert.equal(scene.getObjectByName("Held bow").visible,false);
+key("U");finishCraft();
+assert.equal(data.bow,1);
+assert.equal(data.wood,10);
+assert.equal(data.arrows,0);
+assert.equal(scene.getObjectByName("Back quiver").visible,true);
+assert.equal(scene.getObjectByName("Stored shafts").count,0);
+key("C");
+for(let i=0;i<45;i++)step();
+assert.equal(data.arrows,0);
+assert.equal(scene.getObjectByName("Crafted shaft 6").visible,true);
+key("X");
+assert.equal(data.wood,10);
+assert.equal(data.arrows,0);
+key("C");finishCraft();
+assert.equal(data.arrows,6);
+assert.equal(data.wood,8);
+key("C");finishCraft();
+assert.equal(data.wood,6);
+key("G");
+key("G");
+assert.equal(data.wood,14);
+console.log("Unarmed start, blocked equip, crafting costs and visible equipment passed.");
+animals.update=advanceAnimals;
 const shaft = new T.Group();
 scene.add(shaft);
 const shot = new T.Vector3(0, 0, -1);
@@ -375,7 +576,7 @@ mouse("mouseup", 0);
 assert.equal(ui.aim, false);
 // The cancelled pickup now visibly returns to the quiver before stowing.
 assert.equal(stock.count, 11);
-assert.equal(data, undefined);
+assert.equal(data.arrows, 12, "cancelling must not spend a crafted arrow");
 for (let i = 0; i < 40; i++) step();
 assert.equal(stock.count, 12);
 assert.equal(root.getObjectByName("Gloves").morphTargetInfluences[0], 0);
@@ -463,7 +664,7 @@ update(0.05, { grounded: false, swim: true, az: 0 }, 1);
 assert.equal(rig.parent, sling);
 assert.equal(rig.visible, true);
 step();
-key("C");
+key("C");finishCraft();
 assert.equal(data.arrows, 17);
 key("B");
 key("X");
@@ -497,9 +698,9 @@ key("B");
 assert.equal(data.level, 2);
 key("B");
 assert.equal(data.level, 3);
-key("U");
+key("U");finishCraft();
 assert.equal(data.bow, 2);
-key("U");
+key("U");finishCraft();
 assert.equal(data.bow, 3);
 const wood = data.wood;
 key("U");
@@ -712,3 +913,4 @@ console.log(
 );
 import { testVillagers } from "./villager-test.mjs";
 testVillagers(hero);
+const {testExchange}=await import("./handoff-test.mjs");testExchange(hero);

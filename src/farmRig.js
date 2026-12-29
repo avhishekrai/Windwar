@@ -144,10 +144,19 @@ export function farmRig(bank, type, height) {
   mesh.castShadow = mesh.receiveShadow = true;
   let phase = 0,
     lower = 0,
-    pace = 0;
+    pace = 0,
+    settled = 0;
   return {
     mesh,
-    pose(dt, time, speed, action) {
+    pose(dt, time, speed, action, sleeping = false) {
+      settled = T.MathUtils.clamp(
+        settled + (sleeping ? dt : -dt) / (bird ? 0.98 : 1.87),
+        0,
+        1,
+      );
+      const fold = T.MathUtils.smoothstep(settled, 0, 0.79),
+        tuck = T.MathUtils.smoothstep(settled, 0.42, 1);
+      mesh.userData.settled = settled;
       const walk = Math.min(1, speed / (bird ? 0.52 : cow ? 0.8 : 0.72));
       pace = damp(pace, walk, 10, dt);
       phase +=
@@ -176,12 +185,17 @@ export function farmRig(bank, type, height) {
       head.rotation.x =
         lower * (bird ? 0.38 : cow ? 0.045 : 0.2) +
         0.042 * Math.sin(time * (eating ? 6 : 1.6));
+      neck.rotation.y += (bird ? 1.66 : 0.55) * tuck;
+      neck.rotation.x += (bird ? 0.35 : 0.12) * tuck;
+      head.rotation.x += 0.24 * tuck;
       tail.rotation.y =
         (bird ? 0.12 : 0.57) *
         Math.sin(time * (cow ? 3 : 6)) *
         (0.22 + 0.78 * Math.max(0, Math.cos(time * 1.21)));
       tail.rotation.x = 0.08 * Math.sin(time * 3.7);
+      tail.rotation.y *= 1 - tuck * 0.98;
       torso.position.y =
+        -(bird ? 0.112 : cow ? 0.282 : 0.287) * fold +
         0.004 * Math.sin(time * 2.3) +
         pace * 0.015 * Math.abs(Math.cos(phase * 2));
       for (const { hip, knee, side, front } of legs) {
@@ -190,6 +204,11 @@ export function farmRig(bank, type, height) {
         knee.rotation.x = bend * (front ? 1 : -1);
         hip.rotation.x =
           -Math.sin(r) * pace * (bird ? 0.66 : 0.39) - knee.rotation.x * 0.47;
+        // Fold the forelegs back and the hocks forward as the chest lowers.
+        const sign = front ? 1 : -1;
+        hip.rotation.x -= sign * fold * (bird ? 1.16 : 1.45);
+        knee.rotation.x += sign * fold * (bird ? 2.42 : 2.94);
+        hip.rotation.z = side * fold * 0.17;
       }
     },
   };

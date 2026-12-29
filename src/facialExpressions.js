@@ -4,7 +4,7 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 const smooth=(a,b,v)=>{let t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 const band=(v,center,core,outer)=>1-smooth(core,outer,Math.abs(v-center));
 const ellipse=(x,y,cx,cy,rx,ry)=>1-smooth(.35,1,Math.hypot((x-cx)/rx,(y-cy)/ry));
-export const faceNames=["blink","focus","alert","effort","pain","relief"];
+export const faceNames=["blink","focus","alert","effort","pain","relief","cold","pant"];
 // Rest-space landmarks measured from the supplied T-pose head. All shapes
 // are localized, preserve the original UV atlas and do not change the rig.
 export function faceDeltas(x,y,z){
@@ -37,6 +37,15 @@ export function faceDeltas(x,y,z){
  result[5][0]=side*.0020*corner;
  result[5][1]=.0046*corner+.0026*cheek+.0008*mouth+eyeClose*.15;
  result[5][2]=.0015*cheek;
+ // Wind squint: draw brows in, tighten lips, tense the cheeks and nostrils.
+ result[6][0]=-side*.0022*brow*inner-side*.0012*corner;
+ result[6][1]=eyeClose*.43-.0032*brow-.0014*corner-(y-1.681)*.16*lipLine;
+ result[6][2]=.0013*cheek+.0008*nose;
+ // Fatigued open-mouth exhale: only lower lip/chin and nostrils, preserving UVs.
+ const underLip=smooth(1.683,1.675,y);
+ result[7][0]=side*(.0016*corner+.0009*nose);
+ result[7][1]=-.0095*mouth*underLip-.0057*jaw+.0008*nose;
+ result[7][2]=.0020*jaw+.0013*nose;
  return result;
 }
 export function installFaceMorphs(geo){
@@ -79,21 +88,27 @@ export function makeFaceAnimator(mesh){
   const exertion=state.swim?.82:state.fast&&state.moving?1:state.rowing&&state.moving?.66:state.moving?.26:.04;
   exhaustion=T.MathUtils.damp(exhaustion,exertion,exertion>exhaustion?2.2:1.0,dt);
   const threatened=state.threat?1:0,aiming=state.aim?1:0;
+  const cold=clamp(state.cold||0),fatigue=clamp(state.fatigue||0),speech=clamp(state.speech||0);
+  const phase=state.breathPhase??((time*(.25+fatigue*.5))%1);
+  const breath=.4+.6*Math.pow(.5+.5*Math.sin(phase*Math.PI*2-Math.PI/2),2);
+  const pant=clamp((fatigue*.95+exhaustion*.38)*breath*(1-speech)*(1-hit*.72)*(1-aiming*.48));
   const relief=state.relief&&!threatened&&!aiming&&!hit?.82:0;
   const targets={
    focus:(aiming?.91:threatened?.38:.10+.035*Math.sin(time*.8))*(1-hit*.65),
    alert:threatened*(1-aiming*.65)*(1-hit*.85)+(!threatened&&!aiming&&state.cinematic?.20:0),
    effort:clamp(exhaustion*(.71+.21*Math.sin(time*(2.0+exhaustion*3.0)))+.043*(1+Math.sin(time*2.4))),
    pain:Math.max(hit*.94,injured*.36),relief,
+   cold:cold*(.73+.20*Math.sin(time*3.6+.34))*(1-hit*.7)*(1-aiming*.6)*(1-speech*.46),
+   pant,
   };
   if(time>=nextBlink&&blinkAt<0){blinkAt=time;nextBlink=time+2.6+random()*3.4-exhaustion*.45;}
   let blink=0;
   if(blinkAt>=0){let a=time-blinkAt;blink=a<.065?smooth(0,.065,a):1-smooth(.065,.205,a);if(a>.205)blinkAt=-1;}
   for(const [name,target] of Object.entries(targets))weights[idx[name]]=T.MathUtils.damp(weights[idx[name]]||0,clamp(target),name==="pain"?16:5.2,dt);
   if(idx.speech!==undefined)weights[idx.speech]=T.MathUtils.damp(weights[idx.speech]||0,clamp(state.speech||0),state.speech?21:18,dt);
-  const closure=.31*weights[idx.focus]+.13*weights[idx.effort]+.72*weights[idx.pain]+.15*weights[idx.relief];
-  weights[idx.blink]=Math.max(0,Math.min(blink,1-closure));
-  expression=hit>.20||injured>.65?"pain":threatened?"alert":aiming?"focused":relief?"relieved":exhaustion>.45?"exerted":"calm";
+  const closure=.31*weights[idx.focus]+.13*weights[idx.effort]+.72*weights[idx.pain]+.15*weights[idx.relief]+.43*weights[idx.cold];
+  weights[idx.blink]=Math.max(0,Math.min(Math.max(blink,state.sleep||0),1-closure));
+  expression=hit>.20||injured>.65?"pain":threatened?"alert":aiming?"focused":relief?"relieved":fatigue>.49?"tired":cold>.40?"cold":exhaustion>.45?"exerted":"calm";
   return expression;
  }
  return {update,get expression(){return expression;},get blink(){return weights[idx.blink];},get weights(){return Object.fromEntries(faceNames.map(n=>[n,weights[idx[n]]]))}};

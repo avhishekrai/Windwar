@@ -9,7 +9,13 @@ const shades = [
   0xb63942, 0x64838b, 0xd8c8a8, 0x536072, 0x284a77, 0xe3d2b7, 0xa32f38,
   0x888f9b, 0x795493, 0xf2e2c6, 0x9e3237, 0xbb9a73, 0x247d72,
 ];
+// New residents occupy distinct portrait IDs; existing 0..22 are unchanged.
+const newResidents=[
+  [36,false,0x4f6d58,14],[33,true,0x914453,13],[44,false,0x50698a,16],[29,true,0xb36b50,17],
+  [6,true,0xa44a63,null],[8,false,0x536c96,null],[7,true,0xb18844,null],[9,false,0x4b8068,null],
+];
 export function identity(index) {
+  if(index>=23&&index<31){const [age,woman,tint,portrait]=newResidents[index-23];return {id:index-1,age,woman,elder:false,tint,spirit:false,child:age<12,portrait};}
   const id = index > 10 ? index - 1 : index;
   const woman = [0, 1, 2, 4, 6, 7, 11, 13, 15, 17, 19].includes(id);
   return {
@@ -154,9 +160,14 @@ function wrap(rig, model, top, bottom, width, material, sash = false) {
   model.add(item);
 }
 export function dress(profile, rig, model, head, neck, mesh, details) {
-  const { woman, id, tint, elder } = profile;
+  const { woman, id, tint, elder, child } = profile;
   const border = id % 3 === 1 ? 0xd99a40 : red;
   const dark = [0x30243a, 0x203549, 0x262529, 0x4c222a, 0x103c37][id % 5];
+  if(child){
+    // Soft patterned everyday tunic over trousers; no adult ornaments.
+    wrap(rig,model,1.07,.64,.265,weave(tint,dark,1));
+    wrap(rig,model,1.10,1.02,0,weave(dark,0xd8b56b,2),true);return;
+  }
   wrap(
     rig,
     model,

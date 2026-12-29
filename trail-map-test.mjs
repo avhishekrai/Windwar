@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {mapPoint,fitSpan,mapSpans,mapMarkers,terrainInk} from "./src/trailMap.js";
+let view={x:0,z:0,span:240};
+assert.deepEqual(mapPoint(0,0,view),{x:320,y:320,visible:true});
+assert(mapPoint(100,-100,view).x>320&&mapPoint(100,-100,view).y<320);
+assert.equal(mapPoint(121,0,view).visible,false);
+assert(mapSpans[fitSpan({x:0,z:0},[-215,-232])]>=232*2.6);
+assert.equal(fitSpan({x:0,z:0},null),1);
+const marks=mapMarkers({player:{x:10,z:10},heading:1,visited:["Known"],objective:{target:[4,5]},site:{x:7,z:8},boat:{x:9,z:10}},[["Known",1,2],["Hidden",5,6],["Sunrise Ridge",0,0]]);
+assert.deepEqual(marks.map(x=>x.kind),["known","known","camp","boat","target","you"]);
+assert(!marks.some(x=>x.name==="Hidden"));
+assert(terrainInk(-5,0)[2]>terrainInk(-5,0)[0]);
+assert(terrainInk(50,0,1,true)[0]<terrainInk(50,0)[0]);
+assert(terrainInk(9000,0,100).every(x=>x<=255&&x>=0));
+console.log("Trail map: projection, north-up coordinates, zoom fitting, undiscovered locations, camp/boat/quest markers and terrain shades passed.");

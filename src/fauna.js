@@ -1,4 +1,5 @@
 import {ranges,forestSite,wolfHollow} from "./valleyMap.js";
+import {inTrekRegion} from "./gokyoRoute.js";
 import { createBear } from "./bear.js";
 import { createWolf } from "./wolf.js";
 import { createDeer } from "./deer.js";
@@ -23,7 +24,7 @@ import { pelage } from "./surfaceDetail.js";
 import {disposeHitMarks} from "./hitEffects.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { random, waterLevel, tile } from "./land.js";
+import { random, waterLevel, tile, height } from "./land.js";
 const V = T.Vector3,
   tau = 2 * Math.PI;
 // Build articulated animals in local metres, facing positive X.
@@ -356,7 +357,26 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
     );
   }
   let animals = [],time = 0;
+  world.npcThreatAt=(p,range)=>{let nearest=null,best=range*range;for(const a of animals){if(a.kind<5||!a.hp||a.young||Math.abs(a.y-p.y)>5)continue;const d=(a.x-p.x)**2+(a.z-p.z)**2;if(d<best){best=d;nearest={x:a.x,z:a.z,kind:a.kind===5?"Wolf nearby":"Bear nearby"}}}return nearest;};
   const sleeping=new Map(),liveGame=!!world.map;
+  // Habitat classification uses stable world height, not streaming LOD samples.
+  // Cache deterministic availability per ecological cell, including moderate woodland.
+  const habitatAnchors=new Map();
+  function anchorFor(id,x,z,seed){
+    if(habitatAnchors.has(id))return habitatAnchors.get(id);
+    let found=null;
+    for(let k=0;k<19;k++){
+      const radius=k?5.0*Math.sqrt(k):0,angle=seed*.01+k*2.399963;
+      const a=x+Math.cos(angle)*radius,b=z+Math.sin(angle)*radius;
+      const h=height(a,b);
+      if(!forestSite(a,b,h)||h<=waterLevel(a,b)+.6)continue;
+      const slope=Math.hypot(height(a+.7,b)-height(a-.7,b),height(a,b+.7)-height(a,b-.7))/1.4;
+      if(slope>.53)continue;
+      found={x:a,z:b};break;
+    }
+    if(habitatAnchors.size>420)habitatAnchors.delete(habitatAnchors.keys().next().value);
+    habitatAnchors.set(id,found);return found;
+  }
   const stoneGeo=new T.IcosahedronGeometry(1,1),stoneMat=new T.MeshStandardMaterial({color:0x56554c,roughness:.97}),
     holeGeo=new T.SphereGeometry(1,14,8),holeMat=new T.MeshBasicMaterial({color:0x161813}),
     foodGeo=new T.IcosahedronGeometry(1,1),foodMat=new T.MeshStandardMaterial({color:0x714637,roughness:.86});
@@ -408,17 +428,33 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
     }else if(a.carryMesh)a.carryMesh.visible=false;
   }
   function sites(p) {
-    const keep = new Set();
+    const keep = new Set(), alpine=inTrekRegion(p.x,p.z);
     function add(id, x, z, type, seed) {
+      if(alpine)return;
       const wolf = type === 5,
         bear = type === 6,
         fox = type === true,
         rabbit = type === 3,
         boar = type === 4;
-      if (Math.hypot(p.x - x, p.z - z) > 86) return;
-      if(!world.faunaSites && !forestSite(x,z,world.sample(x,z).h))return;
+      const existing=groups.get(id);
+      if(existing){
+        // Prevent herds disappearing as the camera crosses a tile/biome boundary.
+        if(existing.length&&(Math.hypot(p.x-existing[0].hx,p.z-existing[0].hz)<112||existing.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<78)))keep.add(id);
+        return;
+      }
+      if(Math.hypot(p.x-x,p.z-z)>105)return;
+      if(!world.faunaSites){const a=anchorFor(id,x,z,seed);if(!a)return;x=a.x;z=a.z;}
+      if(Math.hypot(p.x-x,p.z-z)>90)return;
+      // Preserve territorial separation: nearby random anchors must not create
+      // overlapping packs/dens after the habitat-search offsets.
+      if(!world.faunaSites&&/^[-0-9]+,/.test(id)&&[...groups.values()].some(g=>{
+        const a=g[0];if(!a)return false;
+        const d=Math.hypot(a.hx-x,a.hz-z);
+        return (type===5||type===6)?a.kind>=5&&d<45:d<12;
+      }))return;
+      // Limit nearby live populations so extra woodland coverage does not tank FPS.
+      if(liveGame&&[...groups.values()].reduce((n,g)=>n+g.length,0)>=64)return;
       keep.add(id);
-      if (groups.has(id)) return;
       const rand = random(seed),
         herd = [];
       const saved=liveGame?sleeping.get(id):null;
@@ -428,9 +464,9 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
         if (!safe(a, b)) {
           const ax = a,
             bz = b;
-          for (let k = 1; k <= 14; k++) {
-            a = ax + Math.cos(k * 2.4) * 0.97 * Math.sqrt(k);
-            b = bz + Math.sin(k * 2.4) * 0.97 * Math.sqrt(k);
+          for (let k = 1; k <= 55; k++) {
+            a = ax + Math.cos(k * 2.4) * 1.16 * Math.sqrt(k);
+            b = bz + Math.sin(k * 2.4) * 1.16 * Math.sqrt(k);
             if (safe(a, b)) break;
           }
           if (!safe(a, b)) continue;
@@ -502,7 +538,7 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
     if(world.storyPack)add("drum-pack",...wolfHollow,5,933);
     const i = Math.floor(p.x / 46),
       j = Math.floor(p.z / 46);
-    for (let a = i - 2; a <= i + 2; a++)
+    for (let a = alpine?i+3:i - 2; a <= i + 2; a++)
       for (let b = j - 2; b <= j + 2; b++) {
         const seed = ((a * 73291) ^ (b * 19243)) + 55211,
           rand = random(seed);
@@ -933,5 +969,5 @@ export function fauna(world, bearBank, wolfBank, deerBank, boarBank) {
     }
     return closest;
   }
-  return { update, hit, sightDistance, fallen, snapshot:()=>[...groups.values()].map(g=>({den:g.family.den,food:g.family.foodStock,animals:g.map(a=>({kind:a.kind,young:!!a.young,action:a.action,hunger:a.hunger,energy:a.energy,scale:a.scale,x:a.x,z:a.z,hp:a.hp}))})) };
+  return { update, hit, sightDistance, fallen, snapshot:()=>[...groups.values()].map(g=>({den:g.family.den,food:g.family.foodStock,animals:g.map(a=>({kind:a.kind,young:!!a.young,action:a.action,hunger:a.hunger,energy:a.energy,scale:a.scale,x:a.x,z:a.z,hp:a.hp,visible:!!a.rig.visible}))})) };
 }

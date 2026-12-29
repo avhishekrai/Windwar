@@ -84,7 +84,7 @@ export function farmWork(world, hero, ui, store, save, say) {
     if (!world.farm || Math.abs(p.y - 30.5) > 2 || distance(p, nest) > 18)
       return {};
     const a = world.farm.herd
-      .filter((a) => distance(a.p, p) < 2.65)
+      .filter((a) => !a.sleeping && !a.mesh.userData.settled && distance(a.p, p) < 2.65)
       .sort((a, b) => distance(a.p, p) - distance(b.p, p))[0];
     return { a, coop: distance(p, nest) < 2.15 && p.z > nest.z - 0.15 };
   }

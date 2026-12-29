@@ -1,3 +1,5 @@
+import {setHouseMaps} from "./houseMaterials.js";
+import {snowSurface} from "./snowAccumulation.js";
 import * as T from "three";
 import { displacementMap } from "./renderMaps.js";
 
@@ -41,11 +43,19 @@ export const pine = set("pine_bark"),
   grass = set("grass_ground"),
   trail = set("stony_dirt_path"),
   rock = set("rock_01");
+const houseMaps=["oak_wood_planks","clay_plaster","rustic_stone_wall","roof_slates_02"].map(set);
+setHouseMaps(houseMaps);
+// Stacked satellite imagery shares a single sampler across all terrain LODs.
+export let mountainAtlas;
+pending.push(new Promise((resolve,reject)=>{mountainAtlas=loader.load("/himalaya.jpg",resolve,undefined,()=>reject(Error("Could not load Himalayan atlas")))}));
+mountainAtlas.colorSpace=T.SRGBColorSpace;
+mountainAtlas.flipY=false;
+mountainAtlas.anisotropy=4;
 export const texturesReady = Promise.all(pending);
-export function tuneSurfaceTextures(renderer,q){const limit=renderer.capabilities.getMaxAnisotropy();const all=new Set([pine,grass,trail,rock].flatMap(m=>Object.values(m)));for(const t of all){t.anisotropy=Math.min(limit,[2,4,8,16][q]);t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;}}
+export function tuneSurfaceTextures(renderer,q){const limit=renderer.capabilities.getMaxAnisotropy();const all=new Set([pine,grass,trail,rock,...houseMaps].flatMap(m=>Object.values(m)));for(const t of all){t.anisotropy=Math.min(limit,[2,4,8,16][q]);t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;}}
 const rockHeight = displacementMap();
 export function rockMaterial(tint) {
-  return new T.MeshStandardMaterial({
+  return snowSurface(new T.MeshStandardMaterial({
     ...rock,
     displacementMap: rockHeight,
     displacementScale: .075,
@@ -55,5 +65,5 @@ export function rockMaterial(tint) {
     aoMapIntensity: 0.68,
     roughness: 1,
     metalness: 0,
-  });
+  }));
 }

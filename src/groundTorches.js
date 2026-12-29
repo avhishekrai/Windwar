@@ -11,7 +11,7 @@ export function groundTorches(world, stick, hot) {
   world.droppedTorches = pool;
   const spread = wildfire(world);
   // Share one point light between nearby embers to keep the shader cost fixed.
-  const glow = new T.PointLight(0xff973b, 0, 9, 1.8);
+  const glow = new T.PointLight(0xff9d55, 0, 5.2, 2);
   glow.name = "Ground torch glow";
   world.scene.add(glow);
   function allocate() {
@@ -28,7 +28,7 @@ export function groundTorches(world, stick, hot) {
       body,
       wick,
       fire,
-      effect: makeFlames(fire),
+      effect: makeFlames(fire,"torch"),
       v: new T.Vector3(),
       dir: new T.Vector3(),
       spin: new T.Vector3(),
@@ -36,12 +36,14 @@ export function groundTorches(world, stick, hot) {
     pool.push(item);
     return item;
   }
+  const spare = allocate();
+  spare.body.visible = spare.fire.visible = spare.live = false;
   function launch(forward,cold=false) {
     const a = pool.find((v) => !v.live) ?? allocate();
     a.body.visible = a.fire.visible = a.live = true;
     a.cold=cold;
     a.fire.visible=!cold;
-    a.wick.emissiveIntensity=cold?0:1.7;
+    a.wick.emissiveIntensity=cold?0:.84;
     a.body.position.copy(stick.position);
     a.body.quaternion.copy(stick.quaternion);
     a.dir.copy(up).applyQuaternion(stick.quaternion);
@@ -144,20 +146,20 @@ export function groundTorches(world, stick, hot) {
       }
       if(a.cold)continue;
       const heat = T.MathUtils.smoothstep(a.left, 0, 4);
-      a.fire.position.copy(a.body.position).addScaledVector(a.dir, 0.46);
+      a.fire.position.copy(a.body.position).addScaledVector(a.dir, 0.515);
       if (a.hit && !a.seeded) {
         spread.ignite(a.fire.position);
         a.seeded = true;
       }
-      a.fire.scale.setScalar((a.hit ? 0.52 : 0.35) * Math.sqrt(heat));
-      a.wick.emissiveIntensity = 1.7 * heat;
+      a.fire.scale.setScalar((a.hit ? .33 : .26) * Math.sqrt(heat));
+      a.wick.emissiveIntensity = .84 * heat;
       a.effect.update(a.age, true);
       const distance = a.fire.position.distanceToSquared(player);
       if (distance < nearest) {
         nearest = distance;
         glow.position.copy(a.fire.position).addScaledVector(up, 0.32);
         glow.intensity =
-          heat * (13 + 1.5 * Math.sin(a.age * 12) + 0.8 * Math.sin(a.age * 21));
+          heat * (2.7 + .32 * Math.sin(a.age * 12) + .15 * Math.sin(a.age * 21));
       }
     }
     spread.update(dt, player);

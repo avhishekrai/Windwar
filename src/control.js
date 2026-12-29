@@ -1,4 +1,5 @@
 import { waterLevel } from "./land.js";
+import {clearPersonOverlap} from "./peopleCollision.js";
 import {relaxIdleArms} from "./restingArms.js";
 import {jumpTimings} from "./jumpMotion.js";
 import { plantFeet,clearFooting,movementSpeed,strideSpeed } from "./footing.js";
@@ -12,7 +13,7 @@ export function controls(hero, camera, world, canvas, ui) {
     focus = new T.Vector3();
   const boat = ui.boat;
   ui.player = p;
-  let armRelax=0,jumpPrep=0;
+  let craftAngle=0,armRelax=0,jumpPrep=0;
   let yaw = 0,
     pitch = 0.13,
     az = 0,
@@ -36,8 +37,9 @@ export function controls(hero, camera, world, canvas, ui) {
   ui.freeLookRequested = freeLook;
   function reset(x = 0, z = 0, heading = 0) {
     clearLook();
+    ui.detachLine?.();
     clearFooting(hero);
-    ui.cancelRecovery?.();
+    ui.cancelRecovery?.();ui.cancelVillageWork?.(false);
     boat.aboard = false;
     hero.root.rotation.set(0, Math.PI, 0);
     p.set(x, Math.max(-1.36, world.sample(x, z).h), z);
@@ -57,7 +59,7 @@ export function controls(hero, camera, world, canvas, ui) {
     if (!ui.paused && (e.code === "AltLeft" || e.code === "AltRight")) e.preventDefault();
     if (e.repeat || ui.paused || ui.cinematic) return;
     if (
-      !ui.recovery &&
+      !ui.recovery && !ui.chore &&
       e.code === "KeyE" &&
       !ui.photo &&
       (boat.aboard || (!ui.patchBoat && boat.canBoard(p)))
@@ -69,6 +71,7 @@ export function controls(hero, camera, world, canvas, ui) {
         reset(exit.x, exit.z);
         p.copy(exit);
       } else {
+        ui.cancelVillageWork?.();
         boat.aboard = true;
         v.setScalar(0);
         jump = swim = grounded = false;jumpPrep=0;
@@ -129,8 +132,8 @@ export function controls(hero, camera, world, canvas, ui) {
     update(dt) {
       ui.restorePose?.();
       world.crossing?.advance(ui.photo?0:dt,grounded&&!swim&&!boat.aboard,Math.hypot(v.x,v.z));
-      az = T.MathUtils.damp(az, yaw, 20, dt);
-      el = T.MathUtils.damp(el, pitch, 20, dt);
+      az = T.MathUtils.damp(az, yaw, 28, dt);
+      el = T.MathUtils.damp(el, pitch, 28, dt);
       const looking = freeLook();
       if (first || ui.recovery || ui.photo || ui.cinematic) clearLook();
       else if (wasFree && !looking) {
@@ -151,12 +154,31 @@ export function controls(hero, camera, world, canvas, ui) {
       const unarmed=!ui.aim && !(ui.equip>0) && !ui.recovery && !ui.cinematic;
       ui.headLookYaw=T.MathUtils.damp(ui.headLookYaw||0,unarmed?T.MathUtils.clamp(headYaw,-1.05,1.05):0,12,dt);
       ui.headLookPitch=T.MathUtils.damp(ui.headLookPitch||0,unarmed?T.MathUtils.clamp(-lookEl,-.38,.42):0,12,dt);
-      const cameraAz = az + lookAz;
-      const cameraEl = T.MathUtils.clamp(el + lookEl, -1.33, 1.38);
+      // Ease around to the working side, then follow the hand back to the sling.
+      const craft=ui.chore?.craft?ui.chore:null;
+      if(craft && craft.orbit===undefined){
+        const goal=craft.yaw+(craft.arrows ? .68 : -.68)-az;
+        craft.orbit=Math.atan2(Math.sin(goal),Math.cos(goal));
+      }
+      craftAngle=T.MathUtils.damp(craftAngle,craft?craft.orbit*craft.view:0,8,dt);
+      let cameraAz = az + lookAz + craftAngle;
+      let cameraEl = T.MathUtils.clamp(el + lookEl, -1.33, 1.38);
+      const deal=ui.chore?.exchange?ui.chore:null;
+      if(deal){
+        const delta=deal.yaw+1.84-cameraAz;
+        cameraAz+=Math.atan2(Math.sin(delta),Math.cos(delta))*deal.view;
+        cameraEl=T.MathUtils.lerp(cameraEl,.14,deal.view);
+      }
+      const homeJob=ui.chore?.home?ui.chore:null;
+      if(homeJob){
+        const delta=(homeJob.rack && homeJob.rack.phase!=="bed"?-.82:homeJob.kind==="bed"?1.44:homeJob.kind==="seat"?-2.36:-.73)-cameraAz;
+        cameraAz+=Math.atan2(Math.sin(delta),Math.cos(delta))*homeJob.view;
+        cameraEl=T.MathUtils.lerp(cameraEl,.32,homeJob.view);
+      }
       const job = ui.recovery||ui.chore,
         down = (k) => keys.has(k),
         crouch = job ? job.crouch : down("ControlLeft") || down("ControlRight"),
-        fast = !job && !ui.aim && (down("ShiftLeft") || down("ShiftRight"));
+        fast = !job && !ui.winded && !ui.aim && (down("ShiftLeft") || down("ShiftRight"));
       const heading = boat.yaw();
       if(ui.cinematic){keys.clear();jump=false;jumpPrep=0;v.x=v.z=0;}
       boat.update(dt, clock.value, keys, ui.photo || ui.cinematic);
@@ -183,6 +205,7 @@ export function controls(hero, camera, world, canvas, ui) {
             : fast
               ? movementSpeed.run
               : movementSpeed.walk;
+        if (!job&&!swim)speed*=ui.altitudePace??1;
         if (job) {
           jump = false;jumpPrep=0;
           dir.copy(job.goal).sub(p);
@@ -191,12 +214,17 @@ export function controls(hero, camera, world, canvas, ui) {
           dir.normalize();
         }
         if (ui.photo) dir.setScalar(0);
-        if(!job&&grounded&&!swim) speed *= world.crossing?.speed?.() ?? 1;
+        // Keep measured steps on the suspension bridge and its approaches.
+        const crossing = world.crossing && Math.abs(p.x-49)<15 && Math.abs(p.z+82)<2;
+        if(!job&&grounded&&!swim) {
+          if(crossing) speed=Math.min(speed, fast ? 4.7 : 1.85);
+          speed *= world.crossing?.speed?.() ?? 1;
+        }
         for (let axis of ["x", "z"])
           v[axis] = T.MathUtils.damp(
             v[axis],
             dir[axis] * speed,
-            grounded ? 15 : 6,
+            grounded ? (crossing ? 15 : dir.lengthSq() ? 23 : 34) : 6,
             dt,
           );
         if (jump && grounded && !swim && !ui.photo && !job && jumpPrep<=0 && (world.crossing?.reaction?.()?.amount??0)<.55) {jumpPrep=jumpTimings.jump_prepare;landing=0;}
@@ -205,6 +233,8 @@ export function controls(hero, camera, world, canvas, ui) {
           if(!grounded||swim||ui.photo||ui.cinematic||job)jumpPrep=0;
           else{jumpPrep=Math.max(0,jumpPrep-dt);if(jumpPrep<=0){v.y=5.6;grounded=false;}}
         }
+        const collidePeople=!ui.cinematic&&!ui.titleOpen&&!ui.menuReplay;
+        if(collidePeople&&grounded&&!swim&&!job&&!ui.photo&&!crossing)clearPersonOverlap(p,world,crouch?.97:1.55);
         const beforeX=p.x,beforeZ=p.z;
         for (let axis of ["x", "z"]) {
           let prev = p[axis],
@@ -219,14 +249,21 @@ export function controls(hero, camera, world, canvas, ui) {
               ) < 1.23) ||
             (slope > 1.28 && world.bridgeDeck?.(p.x,p.z,p.y)==null && h > old && p.y < h - 0.02) ||
             world.bridgeRail?.(p.x,p.y+.28,p.z,.29) ||
-            world.blocked(p.x, p.y + 0.28, p.z, 0.29, crouch ? 0.91 : 1.47)
+            world.blocked(p.x, p.y + 0.28, p.z, 0.29, crouch ? 0.91 : 1.47) ||
+            (collidePeople && world.personBlocked?.(axis==="x"?prev:p.x,axis==="z"?prev:p.z,p.x,p.y+.16,p.z,.29,crouch?.97:1.55))
           )
             p[axis] = prev;
         }
         if(grounded && world.crossing && Math.abs(beforeX-49)<11 &&
            Math.abs((world.bridgeDeck(beforeX,beforeZ,p.y)??Infinity)-p.y)<.3)
           p.z+=world.crossing.side(p.x-49)-world.crossing.side(beforeX-49);
+        if(job?.climb){
+          v.setScalar(0);
+          job.advance(dt,Number(down("KeyW"))-Number(down("KeyS")));
+          grounded=true;
+        }
         let floor = world.sample(p.x, p.z).h;
+        floor = world.houseFloor?.(p.x,p.z,floor) ?? floor;
         floor = world.campFloor?.(p.x, p.z, floor) ?? floor;
         let level = waterLevel(p.x, p.z);
         swim = floor < level - (swim ? 1.29 : 1.37) && p.y < level - 1.2;
@@ -248,6 +285,10 @@ export function controls(hero, camera, world, canvas, ui) {
           v.y = 0;
         }
         if (p.y <= floor || (grounded && p.y - floor < 0.43)) {
+          if(!job&&!grounded&&v.y< -5){
+            p.y=floor;
+            if(ui.catchMountainFall?.())v.setScalar(0);
+          }
           if (v.y < -14) {
             reset();
             floor = p.y;
@@ -265,7 +306,7 @@ export function controls(hero, camera, world, canvas, ui) {
         if (moving || handlingBow || job) {
           const stance = T.MathUtils.smoothstep(ui.equip ?? 0, 0.48, 0.92);
           const target =
-            job && (!moving || job.started)
+            job && (!moving || job.started || job.exchange)
               ? job.yaw
               : handlingBow
                 ? az + Math.PI - 0.715 * stance
@@ -273,10 +314,10 @@ export function controls(hero, camera, world, canvas, ui) {
           let angle = target - hero.root.rotation.y;
           hero.root.rotation.y +=
             Math.atan2(Math.sin(angle), Math.cos(angle)) *
-            (1 - Math.exp(-14 * dt));
+            (1 - Math.exp(-21 * dt));
         }
         deep = swim && p.y < level - 1.8;
-        let clip = swim
+        let clip = job?.climb?"idle":swim
           ? deep
             ? "submerged"
             : moving
@@ -316,7 +357,7 @@ export function controls(hero, camera, world, canvas, ui) {
         const relaxed=clip==="idle"&&unarmed&&!job&&!ui.cinematic&&!boat.aboard;
         armRelax=unarmed?T.MathUtils.damp(armRelax,relaxed?1:0,relaxed?8:16,dt):0;
         relaxIdleArms(hero,armRelax);
-        if (grounded && !swim) plantFeet(hero,world,{dt,moving,clip});
+        if (grounded && !swim && !job?.climb) plantFeet(hero,world,{dt,moving,clip});
         else clearFooting(hero);
         if(unarmed && !swim && !first) hero.applyLook?.(ui.headLookYaw,ui.headLookPitch);
         world.crossing?.balance(ui.photo?0:dt,actualSpeed,grounded&&!swim,crouch);
@@ -324,7 +365,7 @@ export function controls(hero, camera, world, canvas, ui) {
       player.value.copy(p);
       focus.copy(p);
       const pov = first && !job;
-      ui.first = first;
+      ui.first = craft || homeJob || deal || job?.climb ? false : first;
       ui.shoulder = T.MathUtils.damp(
         ui.shoulder ?? 0,
         !pov ? T.MathUtils.smoothstep(ui.equip ?? 0, 0.57, 1) : 0,
@@ -347,7 +388,29 @@ export function controls(hero, camera, world, canvas, ui) {
               ? 1.69
               : 1.51;
       ui.closeUp = T.MathUtils.damp(ui.closeUp ?? 0, job ? 1 : 0, 6, dt);
-      if (!pov) focus.y = T.MathUtils.lerp(focus.y, p.y + 0.94, ui.closeUp);
+      if (!pov) focus.y = T.MathUtils.lerp(focus.y, p.y + (craft?1.24:0.94), ui.closeUp);
+      if(homeJob){
+        const w=homeJob.view;
+        focus.x+=w*(homeJob.rack && homeJob.rack.phase!=="bed"?.20:homeJob.kind==="bed"?-.85:homeJob.kind==="seat"?.55:.27);
+        focus.y+=w*(homeJob.rack && homeJob.rack.phase!=="bed"?.25:homeJob.kind==="bed"?-.24:homeJob.kind==="seat"?-.16:.11);
+      }
+      if(deal){
+        focus.x+=Math.sin(deal.yaw)*.51*deal.view;
+        focus.z+=Math.cos(deal.yaw)*.51*deal.view;
+        focus.y+=.29*deal.view;
+      }
+      if(job?.climb){
+        focus.y+=.23;
+        cameraEl-=job.weight*Math.min(.52,.32*job.slope);
+        if(world.slide){
+          const {side,time,buried}=world.slide;
+          const view=T.MathUtils.smoothstep(time,0,1.3)*(1-T.MathUtils.smoothstep(time,buried?20:12,buried?22:14));
+          const dig=buried?T.MathUtils.smoothstep(time,8.7,11):0;
+          cameraEl=T.MathUtils.lerp(cameraEl,.055,view*dig);
+          cameraAz=T.MathUtils.lerp(cameraAz,.19*side,view*dig);
+          focus.x+=side*view*(.56-.14*dig);
+        }
+      }
       focus.y += ui.shoulder * 0.19;
       focus.y += moving && grounded ? 0.018 * Math.sin(clock.value * 12) : 0;
       let offset = new T.Vector3(
@@ -363,8 +426,8 @@ export function controls(hero, camera, world, canvas, ui) {
         ? Math.max(5.3, zoom)
         : T.MathUtils.lerp(zoom, 2.14, ui.shoulder);
       if (!pov) {
-        safe = T.MathUtils.lerp(safe, 2.85, ui.closeUp);
-        offset.y = Math.max(offset.y, 0.31 * ui.closeUp);
+        safe = T.MathUtils.lerp(safe, job?.climb?3.55:craft?2.45:2.85, ui.closeUp);
+        if(!job?.climb)offset.y = Math.max(offset.y, 0.31 * ui.closeUp);
         offset.normalize();
       }
       if (!pov)

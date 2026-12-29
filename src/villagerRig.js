@@ -1,3 +1,4 @@
+import {bedRoutine,recline,sleepDuration} from "./bedtime.js";
 import { sculpt, faceMaterial } from "./portraits.js";
 import {installSpeechMorph} from "./facialExpressions.js";
 import { prayerGesture } from "./shrine.js";
@@ -100,21 +101,41 @@ function workSkin(source) {
   }
   return hands.get(source);
 }
-export function villagerRig(hero, root, index, role) {
+// Youthful neutral skin avoids reusing adult beard, wrinkles or portrait faces.
+function childSkin(mat,profile){
+  mat.customProgramCacheKey=()=>"child-skin";
+  mat.normalMap=null;
+  mat.onBeforeCompile=s=>{
+    s.vertexShader="attribute vec3 portrait; varying vec3 childFace;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nchildFace=portrait;");
+    s.fragmentShader="varying vec3 childFace;\n"+s.fragmentShader.replace("#include <map_fragment>",`
+      #include <map_fragment>
+      vec3 p=childFace;
+      float faceMask=smoothstep(1.550,1.600,p.y);
+      float cy=(p.y-1.702)/.032;float cx=(abs(p.x)-.052)/.026;float cheek=exp(-cy*cy-cx*cx);
+      float ly=(p.y-1.662)/.009;float lx=p.x/.031;float lip=exp(-ly*ly-lx*lx)*smoothstep(.10,.145,p.z);
+      vec3 warm=vec3(.54,.315,.214)*(1.+.038*sin(p.x*90.)*cos(p.y*45.));
+      warm=mix(warm,vec3(.59,.302,.228),cheek*.42);
+      warm=mix(warm,vec3(.39,.148,.127),lip*.68);
+      diffuseColor.rgb=mix(diffuseColor.rgb,warm,faceMask*.99);
+    `);
+  };
+}
+export function villagerRig(hero, root, index, role, actor) {
   const profile = identity(index),
-    { woman, elder, tint, id, age } = profile;
+    { woman, elder, tint, id, age, child } = profile;
   const model = new T.Group();
   root.add(model);
   const size =
-    (elder ? 0.87 : woman ? 0.9 : 0.96) + Math.sin(id * 3.71) * 0.028;
-  model.scale.set(size * (woman ? 0.92 : 1.02), size, size);
+    child ? .565+(age-6)*.048 : (elder ? 0.87 : woman ? 0.9 : 0.96) + Math.sin(id * 3.71) * 0.028;
+  model.scale.set(size * (child?.87:woman ? 0.92 : 1.02), size, size);
   const mats = materials(tint, index % 3 !== 1, elder);
-  if (!profile.spirit)
-    faceMaterial(mats.Body3, texture("/kirat-faces.jpg"), profile);
+  if(child){childSkin(mats.Body3,profile);delete mats.Hair;}
+  else if (!profile.spirit)
+    faceMaterial(mats.Body3, texture("/kirat-faces.jpg"), profile.portrait!=null?{...profile,id:profile.portrait}:profile);
   blouse(mats.Jacket, woman);
   mats.Jeans.map = null;
-  mats.Jeans.color.setHex(woman ? 0x272033 : 0x383239);
-  model.userData.villager = { role, id, age, woman };
+  mats.Jeans.color.setHex(child?(woman?0x3b3145:0x32404c):woman ? 0x272033 : 0x383239);
+  model.userData.villager = { role, id, age, woman, child:!!child };
   const src = hero.boneByName.pelvis.parent,
     skin = src.getObjectByName("Body3").skeleton;
   const bones = skin.bones.map((b) => b.clone(false)),
@@ -124,6 +145,7 @@ export function villagerRig(hero, root, index, role) {
     (j < 0 ? model : bones[j]).add(bone);
     b[bone.name] = bone;
   });
+  if(actor)actor.tradeBones=b;
   const rig = new T.Skeleton(
     bones,
     skin.boneInverses.map((v) => v.clone()),
@@ -135,7 +157,7 @@ export function villagerRig(hero, root, index, role) {
       sculpt(
         name === "Body3" ? workSkin(source.geometry) : source.geometry,
         name,
-        profile,
+        child?{...profile,woman:true}:profile,
       ),
       mat,
     );
@@ -176,13 +198,16 @@ export function villagerRig(hero, root, index, role) {
     neck = frame(b.neck_01);
   const hair = fabric(elder ? 0x665b50 : 0x201b19);
   b.head.scale.set(
-    woman ? 0.96 : 1.055,
-    1 + (index % 4) * 0.017,
-    1 + (index % 3) * 0.032,
+    child?1.19:woman ? 0.96 : 1.055,
+    child?1.17:1 + (index % 4) * 0.017,
+    child?1.15:1 + (index % 3) * 0.032,
   );
   mesh(head, sphere, hair, 0, 0.145, 0.031, 0.105, 0.091, 0.127);
   mesh(head, sphere, hair, 0, 0.082, -0.032, 0.103, 0.104, 0.068);
-  if (woman) {
+  if(child&&woman){
+    // Rounded pigtails and soft cloth ties distinguish these young residents.
+    for(const side of [-1,1]){mesh(head,sphere,hair,side*.093,.092,-.09,.046,.076,.055);mesh(head,sphere,fabric(tint),side*.099,.065,-.10,.046,.016,.043);}
+  }else if (woman) {
     mesh(head, sphere, hair, 0, 0.08, -0.115, 0.079, 0.079, 0.07);
     for (const side of [-1, 1]) {
       mesh(head, sphere, hair, side * 0.088, 0.092, 0.003, 0.023, 0.079, 0.065);
@@ -242,6 +267,12 @@ export function villagerRig(hero, root, index, role) {
       0.058,
       0.065,
     );
+  const toy=new T.Group();toy.name="Child play ball";toy.visible=false;
+  if(child){model.add(toy);mesh(toy,sphere,fabric(tint),0,0,0,.082,.083,.082);for(let i=0;i<3;i++)mesh(toy,new T.TorusGeometry(.079,.007,5,20),fabric(0xd0ac72),0,0,0,1,1,1).rotation.set(i*Math.PI/2,0,i*Math.PI/3);}
+  const mealBowl=new T.Group();model.add(mealBowl);mealBowl.name="Personal meal bowl";
+  mesh(mealBowl,new T.CylinderGeometry(.105,.075,.065,18),wood,0,0,0,1,1,1);
+  mesh(mealBowl,new T.CylinderGeometry(.09,.085,.024,18),fabric(0xc8ac75),0,.035,0,1,1,1);
+  mealBowl.visible=false;
   const tool = new T.Group();
   model.add(tool);
   const stick = mesh(tool, rod, wood, 0, 0, 0, 0.015, 1.46, 0.015),
@@ -302,6 +333,8 @@ export function villagerRig(hero, root, index, role) {
     prayerTime = 0,
     previous = "idle",
     lastPose = [];
+  const bedtime=bedRoutine(root,b,model.getObjectByName("Shoes"));
+  let seated=0,sleepTime=0;
   return function animate(dt, t, speed, work, distance, pot, bridge,speech=0) {
     for(const part of speechParts){const i=part.morphTargetDictionary.speech;part.morphTargetInfluences[i]=T.MathUtils.damp(part.morphTargetInfluences[i]||0,speech,20,dt);}
     for (const [bone, q] of lastPose) bone.quaternion.copy(q);
@@ -312,6 +345,7 @@ export function villagerRig(hero, root, index, role) {
     walk.timeScale = Math.max(0.65, speed / (1.48 * size));
     mixer.update(dt);
     for (const bone of [
+      b.pelvis,b.thigh_l,b.thigh_r,b.calf_l,b.calf_r,b.foot_l,b.foot_r,
       b.spine_02,
       b.head,
       b.upperarm_l,
@@ -335,13 +369,15 @@ export function villagerRig(hero, root, index, role) {
     const prayer=work==="prayer", gesture=prayerGesture(prayerTime);
     const swing = Math.sin(t * 2.9),
       wave = Math.sin(t * 1.8),
-      talk = work === "talk",
+      talk = work === "talk" || work === "social",
+      eating = work === "eat",
       sweep = work === "sweep",
       cook = work === "cook",
       haul = work === "haul",
       feeding = work === "feed",
       carry = work === "carry" || feeding,
       dance = work === "dance",
+      playing = child&&(work==="play"||work==="help"),
       hurt = work === "injured",
       bracing = work === "bridge" && !!bridge;
     const lean =
@@ -359,6 +395,48 @@ export function villagerRig(hero, root, index, role) {
                   ? 0.09
                   : 0) * effort;
     rotate(b.spine_02, right, lean + (elder ? 0.07 : 0));
+    seated=T.MathUtils.damp(seated,work==="sit"?1:0,6,dt);
+    model.position.y=-(.92*size-(child?.15:.51))*seated;
+    if(seated>.003){
+      rotate(b.spine_02,right,.14*seated);
+      for(const side of ["l","r"]){
+        const k=side==="l"?1:-1;
+        point(b["thigh_"+side],b["calf_"+side],k*.15,-.13,1,seated);
+        point(b["calf_"+side],b["foot_"+side],k*.05,-1,.13,seated);
+        point(b["foot_"+side],b["ball_"+side],0,-.27,1,seated);
+        point(b["upperarm_"+side],b["lowerarm_"+side],k*.08,-1,.2,seated);
+        point(b["lowerarm_"+side],b["hand_"+side],-k*.32,-.5,.88,seated);
+      }
+    }
+    // Sit on the mattress edge, bring the legs up, then settle on the pillow.
+    sleepTime=root.userData.retiring ? T.MathUtils.clamp(sleepTime+(work==="sleep"?dt:-dt),0,sleepDuration) : 0;
+    const sitting=T.MathUtils.smoothstep(sleepTime,.12,1.06);
+    const lying=recline(sleepTime);
+    model.position.x=model.position.z=0;
+    if(sleepTime>0){
+      const shift=root.userData.bedOffset||0;
+      model.position.x=shift*(sitting*.6+lying*.4);
+      model.position.z=-.045*lying;
+      model.position.y=(.644-.92*size)*sitting+.018*lying;
+      const towardAisle=-Math.sign(shift);
+      const yaw=towardAisle*Math.PI*.5*sitting*(1-T.MathUtils.smoothstep(sleepTime,3.28,4.47));
+      rotate(b.pelvis,up,yaw);
+      rotate(b.pelvis,right,-1.57*lying);
+      rotate(b.spine_02,right,.18*sitting*(1-lying)+.014*Math.sin(t*1.62)*lying);
+      rotate(b.head,right,.12*sitting);
+      for(const side of ["l","r"]){
+        const k=side==="l"?1:-1;
+        const swing=T.MathUtils.smoothstep(sleepTime,3.21+.13*k*towardAisle,4.46+.13*k*towardAisle);
+        function bend(start,end,x,y,z){
+          point(b[start+side],b[end+side],x*Math.cos(yaw)+z*Math.sin(yaw),y,z*Math.cos(yaw)-x*Math.sin(yaw),sitting);
+        }
+        bend("thigh_","calf_",k*.13,-.23+.34*swing+.31*Math.sin(swing*Math.PI),1);
+        bend("calf_","foot_",k*.055,-1+.89*swing,.22+.78*swing);
+        bend("foot_","ball_",k*.14,-.3+1.25*swing,1-.79*swing);
+        bend("upperarm_","lowerarm_",k*.21,-1+lying,.22+.78*lying);
+        bend("lowerarm_","hand_",-k*(.22+.54*lying),-.47+lying,.88-.46*lying);
+      }
+    }
     if (bracing) {
       const stagger=bridge.phase==="stumble"?Math.sin(Math.PI*Math.min(1,bridge.time/.29)):0;
       const localSide=new V(1,0,0).applyQuaternion(base).z*bridge.side;
@@ -396,6 +474,13 @@ export function villagerRig(hero, root, index, role) {
           effort,
         );
       }
+    } else if(playing){
+      for(const [side,k] of [["l",1],["r",-1]]){point(b["upperarm_"+side],b["lowerarm_"+side],k*.20,-.88,.34+.11*wave,effort);point(b["lowerarm_"+side],b["hand_"+side],-k*.28,.40+.14*swing,.78,effort);}
+      rotate(b.head,right,.18+.06*wave);
+    } else if(eating){
+      point(b.upperarm_l,b.lowerarm_l,.10,-.9,.46,effort);point(b.lowerarm_l,b.hand_l,-.14,.56,.85,effort);
+      point(b.upperarm_r,b.lowerarm_r,-.15,-.85,.47,effort);point(b.lowerarm_r,b.hand_r,.18,.40+.50*(.5+.5*swing),.73,effort);
+      rotate(b.head,right,.07+.04*swing);
     } else if (talk || sweep || cook || carry || dance || hurt) {
       for (const side of [-1, 1]) {
         const l = side === 1,
@@ -448,6 +533,7 @@ export function villagerRig(hero, root, index, role) {
       q.slerp(bone.quaternion, 1 - Math.exp(-15 * dt));
       bone.quaternion.copy(q);
     }
+    bedtime.update(sleepTime,t,root.userData.quilt);
     if(bracing&&bridge.sample){
       bridge.contact=applyRailGrip(b,model,bridge,bridge.sample,()=>{});
       root.userData.bridgePose={phase:bridge.phase,weight:bridge.contact?.weight??0,error:bridge.contact?.contact.distanceTo(bridge.contact.target)??null};
@@ -465,6 +551,8 @@ export function villagerRig(hero, root, index, role) {
         line.quaternion.setFromUnitVectors(up, axis.normalize());
       }
     }
+    toy.visible=!!playing;if(playing){model.worldToLocal(b.hand_r.getWorldPosition(hand));model.worldToLocal(b.hand_l.getWorldPosition(left));toy.position.lerpVectors(hand,left,.5);toy.position.z+=.035;}
+    mealBowl.visible=eating;if(eating){mealBowl.position.copy(model.worldToLocal(b.hand_l.getWorldPosition(left)));mealBowl.position.y+=.025;}
     basket.visible = carry || bracing;
     tool.visible = sweep || cook;
     if (carry || bracing || tool.visible) {

@@ -317,7 +317,7 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
         let a = r() * 6.28,
           x = colX + r() * 2,
           z = row + r() * 2;
-        if (exclude(x,z)) continue;
+        if (exclude(x,z,.42)) continue;
         let { h, slope } = ground(x, z);
         if (h < 1 || slope > 0.83 || h > 380) continue;
         let f = noise(x, z, 3),
@@ -329,11 +329,11 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
           continue;
         }
         if (!(x>-10 && x<24 && z< -7 && z> -39) && i === 0 && b > 2.1 && noise(x, z, 124) > 0.09) {
-          if (f > 0.17)
+          if (f > 0.17 && !exclude(x,z,.57))
             fronds.push([x, h - 0.03, z, 0.6 + r(), a, 0.9, 0.9, 0x508336]);
-          if (f < -0.24) sticks.push([x, h, z, 1, a]);
+          if (f < -0.24 && !exclude(x,z,.74)) sticks.push([x, h, z, 1, a]);
           if (f > 0.29) fungi.push([x, h, z, 0.7 + r() * 0.52, a]);
-          if (f > 0.09 && r() < 0.29)
+          if (f > 0.09 && r() < 0.29 && !exclude(x,z,.96))
             shrubs.push([x, h - 0.31, z, 1 + r() * 1.4, a, 2.86, 2.86]);
         }
         let size =

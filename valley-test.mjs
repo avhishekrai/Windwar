@@ -92,3 +92,25 @@ for (let n = 0; n < 150; n++) {
   steer(flat, wolf, [wolf], Math.atan2(-wolf.z, -wolf.x), 6, 0.05);
   assert(wildlifeAllowed(wolf.x, wolf.z), "Wolf crossed the village boundary");
 }
+
+/* Coverage regression: real terrain at previously empty west-jungle cells,
+ * and a short return from a treeless alpine trip. The actor snapshot reports
+ * the same visibility flag consumed by both instanced and imported models. */
+const testPlaces=[[-99,12],[-150,-119],[86,22],[-250,-134],[-342,-204]];
+const wildlifeCounts={};
+for(const [x,z] of [...testPlaces,[1018,-155],[395,-1210],[-150,-119]]){
+  const p=new T.Vector3(x,height(x,z),z);
+  for(let frame=0;frame<8;frame++)f.update(p,.04,{moving:false},false,1);
+  const animals=f.snapshot().flatMap(g=>g.animals);
+  for(const a of animals)assert(wildlifeAllowed(a.x,a.z));
+  if(x>300&&z< -85){
+    assert.equal(animals.length,0,"Alpine trek must not contain forest wildlife");
+  }else{
+    const visible=animals.filter(a=>a.visible&&a.hp>0&&a.kind<5);
+    assert(visible.length>=2,"No visible prey animals at woodland "+x+","+z);
+    wildlifeCounts[x+","+z]=animals.filter(a=>a.visible&&a.hp>0).length;
+  }
+}
+assert(!wildlifeAllowed(1650,-155));
+assert(!wildlifeAllowed(240,-960));
+console.log("Woodland coverage restored at five real forest sites; no alpine animals:",wildlifeCounts);

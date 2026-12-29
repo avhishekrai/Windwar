@@ -1,3 +1,5 @@
+import {inTrekRegion,trekTrailDistance} from "./gokyoRoute.js";
+import {onRoute} from "./summitRoute.js";
 import { jungle, clearing } from "./valleyMap.js";
 import { cityLot } from "./district.js";
 import {
@@ -102,8 +104,9 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
           get(k + 1) * (1 - g) +
           get(k + stride) * (1 - f);
     const slope = Math.hypot(norm[k * 3], norm[k * 3 + 2]);
+    const alpine=inTrekRegion(x,z);
     if (
-      cityLot(x, z) ||
+      (alpine&&(trekTrailDistance(x,z)<6||Math.abs(x-1040)<45&&Math.abs(z+155)<42))||onRoute(x,z) || cityLot(x, z) ||
       clearing(x, z) ||
       (Math.abs(z+82)<4 && Math.abs(x-49)<20) || (z< -39&&z> -82&&Math.abs(x-(20+(-z-39)*.25))<4) ||
       h < 1 ||
@@ -120,6 +123,8 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
         rocks.push([x, h, z, 0.18 + v ** 4 * (1.47 + 1.35 * slope), r * 6]);
       continue;
     }
+    // Gokyo and the Khumbu are above the Himalayan treeline, including distant slopes.
+    if(alpine||(x>320&&x<3000&&z>-2300&&z<250)||(x>175&&x<320&&z<-190&&z>-1900)||(x>-400&&x<=175&&z<-680&&z>-1850))continue;
     const canopy = jungle(x, z);
     if (
       slope > 0.92 ||

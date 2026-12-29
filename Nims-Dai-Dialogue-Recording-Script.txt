@@ -1,0 +1,45 @@
+WINDWARD — NIMS DAI DIALOGUE RECORDING SCRIPT
+The existing game uses fictional dialogue for the trail; the Base Camp line uses the supplied clip.
+Only use recordings you have permission to use. Save each recording as the named file, with any supported audio extension, then use Settings > Nims Dai – Voice to select them.
+
+nims-story-0.mp3
+Kiran, see those orange markers? Stay close. I’ll wait at the bends.
+
+nims-story-1.mp3
+Shorten your steps on the uphill. Find a pace you can keep.
+
+nims-story-2.mp3
+In 2019, I called my expedition Project Possible. We started on Annapurna.
+
+nims-story-3.mp3
+By October, I’d climbed all fourteen peaks above eight thousand metres. It took less than seven months.
+
+nims-story-4.mp3
+Look back for a moment. Remember how the trail looks from this side. We still have to come down.
+
+nims-story-5.mp3
+On Everest, I like to think just one bend ahead. Let’s get to that next marker together.
+
+nims-story-6.mp3
+In January 2021, ten of us from Nepal made the first winter ascent of K2.
+
+nims-story-7.mp3
+The fixed rope is just ahead. Come alongside me and press eight to clip in.
+
+nims-story-8.mp3
+Watch my rhythm, Kiran. Plant the axe, then bring your feet up.
+
+nims-story-9.mp3
+Keep an eye on your oxygen gauge. If your grip starts to slip, stop and rest.
+
+nims-story-10.mp3
+In 2019, I went from Everest to Lhotse, then Makalu, in under forty-nine hours.
+
+nims-story-11.mp3
+When the wind picks up, watch for my signal. I’ll show you which way to move.
+
+nims-story-12.mp3
+We’re high on the ridge now. Take your time. I’ll stay within reach.
+
+nims-story-13.mp3
+We made it, Kiran. Take in the view. Then we’ll turn around and head home.

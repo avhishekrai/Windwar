@@ -270,6 +270,13 @@ export function farm(world, bank) {
         chick = a.type === 5,
         dam = chick ? herd[5] : i === 4 ? herd[2] : null;
       const [x0, x1, z0, z1] = limits[k];
+      const asleep=(hour>=19.5||hour<5.7);
+      // Rise before taking a step, leaving damp daytime shelter poses distinct.
+      if(!asleep&&a.mesh.userData.settled>0){
+        a.speed=0;a.sleeping=false;
+        a.pose(dt,t+a.phase,0,"rest",false);
+        continue;
+      }
       a.calm=Math.max(0,(a.calm||0)-dt);
       a.chew=Math.max(0,(a.chew||0)-dt);
       if(a.tended||a.chew>0){
@@ -425,11 +432,14 @@ export function farm(world, bank) {
       }
       if (action === "graze") a.hunger = Math.max(0.24, a.hunger - dt * 0.024);
       if (action === "feed" && a.hunger < 0.04) a.hold = 0;
+      const onStraw=!bird&&Math.abs(p.x+8.1)<1.21&&p.z< -19.71;
+      p.y=world.heightAt(p.x,p.z)+(onStraw?.12:0);
       a.shadow.position.copy(p);
       a.shadow.position.y += 0.026;
       a.shadow.rotation.y = mesh.rotation.y;
       a.action = action;
-      a.pose(dt, t + a.phase, a.speed, action);
+      a.sleeping=asleep&&action==="rest"&&a.speed<.05;
+      a.pose(dt, t + a.phase, a.speed, action,a.sleeping);
     }
   }
   return { herd, stations, care, update };

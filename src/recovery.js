@@ -253,7 +253,7 @@ export function recovery(hero, ui, world, store, bow, save, say) {
         say("+1 arrow · Returned to quiver");
       } else {
         a.harvested = true;
-        const meat = [4, 3, 1, 1, 5, 3, 8][a.kind];
+        const meat = [4, 3, 1, 1, 5, 3, 8][a.kind]+(store.knife?1:0);
         store.meat += meat;store.hunted=(store.hunted||0)+meat;
         store.hides++;
         say("+" + meat + " meat · +1 hide");

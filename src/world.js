@@ -1,4 +1,6 @@
-import {wildlifeAllowed, shrineClear} from "./valleyMap.js";
+import {inTrekRegion} from "./gokyoRoute.js";
+import {houseVegetationClear,pavilionVegetationClear} from "./vegetationFootprints.js";
+import {wildlifeAllowed, shrineClear,harvestClear} from "./valleyMap.js";
 import {cityLot} from "./district.js";
 import TerrainWorker from "./terrain.worker.js?worker&inline";
 import * as T from "three";
@@ -42,6 +44,7 @@ export class World {
       }
   }
   update(x, z) {
+    this.alpineTrek=inTrekRegion(x,z);
     const cx = Math.floor(x / tile),
       cz = Math.floor(z / tile),
       r = [6, 9, 10, 12][this.q];
@@ -127,7 +130,7 @@ export class World {
         this.gz,
         (a, b) => this.sample(a, b),
         this.q,
-        (a,b)=>cityLot(a,b)||shrineClear(a,b)||this.campClear?.(a,b),
+        (a,b,pad=.42)=>inTrekRegion(a,b)||cityLot(a,b)||shrineClear(a,b)||harvestClear(a,b)||houseVegetationClear(this.household?.doors,a,b,pad)||pavilionVegetationClear(a,b,pad)||this.woodWaterClear?.(a,b)||this.campClear?.(a,b,pad),
       );
     }
   }
@@ -167,7 +170,7 @@ export class World {
       y < b + size &&
       (a - x) ** 2 + (c - z) ** 2 < (r + radius) ** 2;
     return !!(
-      this.houseBlock?.(x,y,z,r,h) || this.oldTownBlock?.(x,y,z,r,h) || this.cityBlock?.(x,y,z,r,h) || this.campBlock?.(x, y, z, r, h) ||
+      this.gokyoBlock?.(x,y,z,r,h) || this.houseBlock?.(x,y,z,r,h) || this.familyRoofBlock?.(x,y,z,r,h) || this.oldTownBlock?.(x,y,z,r,h) || this.cityBlock?.(x,y,z,r,h) || this.campBlock?.(x, y, z, r, h) ||
       this.landmarks.some(overlaps) ||
       this.obstacles
         ?.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8))

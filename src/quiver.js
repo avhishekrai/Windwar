@@ -193,6 +193,7 @@ export function makeQuiver(hero, arrow, wrap, metal) {
   slots[0].decompose(source.position, source.quaternion, source.scale);
   mount.add(source);
   return {
+    mount,
     source,
     grip,
     curl,

@@ -1,5 +1,14 @@
+import {registerCampWeatherRoof} from "./roofWeather.js";
+import {inTrekRegion} from "./gokyoRoute.js";
+import {cabinVegetationClear,houseVegetationClear} from "./vegetationFootprints.js";
+import { market } from "./economy.js";
+import {homeActions} from "./homeActions.js";
+import {houseMaterial,houseGeometry,surfaceUV} from "./houseMaterials.js";
+import { archeryCraft } from "./archeryCraft.js";
 import {crossing} from "./bridge.js";
 import {farmWork} from "./farmWork.js";
+import {playerCrops} from "./playerCrops.js";
+import {woodWater} from "./woodWater.js";
 import {collectFires,playerFire} from "./fireDanger.js";
 import {makeTorch,craftTorch,torchCost} from "./torch.js";
 import {contents,takeSupplies} from "./interiors.js";
@@ -9,7 +18,7 @@ import { recovery } from "./recovery.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { timber } from "./rowboat.js";
-import { waterLevel, random, villageGround } from "./land.js";
+import { waterLevel, random } from "./land.js";
 import { archery } from "./archery.js";
 import {fireSite,makeFire,fireCost,fireSeconds,fuelWood,fuelSeconds,cookSeconds} from "./campfire.js";
 const $ = (id) => document.getElementById(id);
@@ -25,7 +34,12 @@ function cabin(level, mat) {
     parts.push(g);
   }
   function board(x, y, z, w, h, d, c = 0xffffff, a = 0) {
-    paint(new T.BoxGeometry(w, h, d).rotateZ(a).translate(x, y, z), c);
+    const kind=x===1.39?"stone":d>5&&w<.22?"slate":
+      c===0x77a19c||c===0xfff9da?"plain":"wood";
+    const boardGeometry=surfaceUV(new T.BoxGeometry(w,h,d),kind,w,h,d,parts.length,x<0);
+    if(kind==="slate") c=level===3?0x93b5ba:0xbabec5;
+    if(kind==="stone") c=0xece7df;
+    paint(boardGeometry.rotateZ(a).translate(x,y,z),c);
   }
   const dark = 0x80583b,
     trim = 0xffdda6,
@@ -105,7 +119,7 @@ function cabin(level, mat) {
     board(1.39, 4.04, -1.5, 0.86, 0.15, 0.86, dark);
     board(1.39, 0.42, -1.1, 0.52, 0.62, 0.13, 0x241e18);
   }
-  const mesh = new T.Mesh(mergeGeometries(parts), mat);
+  const mesh = new T.Mesh(Array.isArray(mat)?houseGeometry(parts):mergeGeometries(parts), mat);
   parts.forEach((g) => g.dispose());
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
@@ -115,26 +129,38 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
     store = JSON.parse(localStorage.getItem(key) || "null") || {
       wood: 14,
       level: 0,
-      bow: 1,
-      arrows: 12,
+      bow: 0,
+      arrows: 0,
       hides: 0,
       used: {},
     };
-  // Re-seat pre-terrace saves without moving the player's chosen site.
-  for(const item of [store.site,store.fire]){
+  // Re-seat older camps on the survey. Keep a dry location unchanged in X/Z.
+  if(world.heightAt)for(const item of [store.site,store.fire]){
     if(!item)continue;
-    const {x,z}=item;
-    if(world.heightAt&&Math.abs(world.heightAt(x,z)-item.y)>.35&&villageGround(x,z,item.y)!==item.y)item.y=world.heightAt(x,z);
+    const {x,z}=item,ground=world.heightAt(x,z);
+    if(Math.abs(ground-item.y)<.35)continue;
+    if(ground>waterLevel(x,z)+.25){item.y=ground;continue;}
+    // For an inundated site, find the nearest dry shelf with room for the cabin.
+    shore:for(let r=6;r<=900;r+=6)for(let i=0;i<48;i++){
+      const angle=i*Math.PI/24,u=x+r*Math.cos(angle),v=z+r*Math.sin(angle);
+      const y=world.heightAt(u,v);
+      if(y<=waterLevel(u,v)+1||Math.abs(u)>5050||Math.abs(v)>5050)continue;
+      if([[3,3],[3,-3],[-3,3],[-3,-3]].every(([a,b])=>Math.abs(world.heightAt(u+a,v+b)-y)<.85)){
+        Object.assign(item,{x:u,y,z:v});break shore;
+      }
+    }
   }
   store.meat ??= 0;
+  store.water=Math.max(0,Math.min(8,Math.floor(Number.isFinite(store.water)?store.water:0)));store.millet??=0;store.seeds??=6;
   store.stone ??= 0;store.cooked ??= 0;store.mealsCooked ??= 0;store.mealsEaten ??= 0;store.hunted ??= store.meat;store.fuel ??= 0;store.used ??= {};
-  ui.campInfo=()=>({bridge:!!store.bridge,crossed:!!store.crossed,rope:store.rope,wood:store.wood,level:store.level,meat:store.meat,eggs:store.eggs,milk:store.milk,stone:store.stone,cooked:store.cooked,mealsCooked:store.mealsCooked,mealsEaten:store.mealsEaten,hunted:store.hunted,fire:store.fire,fuel:store.fuel,site:store.site});
+  ui.campInfo=()=>({bow:store.bow,arrows:store.arrows,bridge:!!store.bridge,crossed:!!store.crossed,rope:store.rope,wood:store.wood,level:store.level,meat:store.meat,eggs:store.eggs,milk:store.milk,stone:store.stone,cooked:store.cooked,mealsCooked:store.mealsCooked,mealsEaten:store.mealsEaten,hunted:store.hunted,fire:store.fire,fuel:store.fuel,site:store.site,water:store.water,millet:store.millet,seeds:store.seeds,dokoCarrying:!!store.dokoCarrying});
   const save = () => {
     for (const id in store.used)
       if (store.used[id] <= Date.now()) delete store.used[id];
     try { localStorage.setItem(key, JSON.stringify(store)); } catch {}
   };
   store.friends??=[];
+  ui.market=brain=>market(store,save,ui,brain);
   ui.knows=name=>store.friends.includes(name);
   ui.meet=name=>{if(!ui.knows(name)){store.friends.push(name);save();}};
   ui.spend=cost=>{
@@ -146,7 +172,8 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
     houses = ["Shelter", "Cabin", "Lodge"],
     bows = ["Ash bow", "Hunting bow", "Recurve bow"];
   const costs = [10, 12, 20], stoneCosts=[0,6,12],
-    bowCost = [0, 6, 12];
+    bowCost = [4, 6, 12];
+  const firstBowHint = "U Craft Ash bow · " + bowCost[0] + " wood";
   let home,
     preview,
     site,
@@ -161,15 +188,18 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
     notice = text;
     timeout = 2.5;
   }
+  ui.tradeNotice=say;
   function rebuild() {
     if (home) {
       scene.remove(home);
       home.geometry.dispose();
     }
-    home = cabin(store.level, wood);
+    home = cabin(store.level, houseMaterial());
     home.position.copy(store.site);
     home.rotation.y = store.site.angle;
     scene.add(home);
+    // Rebuild the local meadow on the next frame, including a loaded or upgraded cabin.
+    world.gx=Infinity;
   }
   if (store.level) rebuild();
   const local = new V();
@@ -179,6 +209,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
       .set(x - h.x, 0, z - h.z)
       .applyAxisAngle(T.Object3D.DEFAULT_UP, -h.angle);
   }
+  registerCampWeatherRoof(world,()=>home);
   world.campCovered = (x,z,y)=>{if(!home||y>store.site.y+2.8||y<store.site.y-1)return false;const v=coords(x,z);return Math.abs(v.x)<2.3&&Math.abs(v.z)<2.13;};
   world.campFloor = (x, z, h) => {
     h=Math.max(h,world.bridgeDeck?.(x,z,p.y)??h);
@@ -288,8 +319,10 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
     gatherX=p.x;gatherZ=p.z;gatherStamp=Date.now();
     near = null;
     logs.count = 0;stones.count=0;
+    if(inTrekRegion(p.x,p.z)){logs.instanceMatrix.needsUpdate=true;stones.instanceMatrix.needsUpdate=true;return;}
     const now = Date.now();
     function visit(id, x, z) {
+      if(inTrekRegion(x,z)||houseVegetationClear(world.household?.doors,x,z,.48)||world.campClear?.(x,z,.48))return;
       const d = Math.hypot(x - p.x, z - p.z);
       if ((world.farm && x>-10 && x<2 && z< -15 && z> -31) || oldLot(x,z) || d > 28 || store.used[id] > now) return;
       const { h, slope } = world.sample(x, z);
@@ -323,6 +356,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
       if (d < 3.6 && (!near || d < near.d)) near = { id, d, type:"wood" };
     }
     function stonePile(id,x,z){
+ if(inTrekRegion(x,z)||houseVegetationClear(world.household?.doors,x,z,.48)||world.campClear?.(x,z,.48))return;
  const d=Math.hypot(x-p.x,z-p.z);if((world.farm && x>-10 && x<2 && z< -15 && z> -31)||oldLot(x,z)||d>28||store.used[id]>now||stones.count+3>192)return;
  const {h,slope}=world.sample(x,z);if(h<waterLevel(x,z)+.25||slope>.7||world.blocked(x,h+.15,z,.3,.4)||world.campFloor(x,z,h)>h)return;
  const rand=random(Math.floor((x-z)*78917));for(let i=0;i<3;i++){log.position.set(x+(i-1)*.18,h+.105,z+(rand()-.5)*.28);log.rotation.set(rand(),rand()*6,rand());log.scale.set(1.1,.72,1);log.updateMatrix();stones.setMatrixAt(stones.count++,log.matrix);}
@@ -347,10 +381,14 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
   const loot = recovery(hero, ui, world, store, bow, save, say);
   const torch=makeTorch(scene,hero,camera,ui,wood,()=>store.torch,world,cold=>{store.torch=false;save();say(cold?"Extinguished torch discarded":"Torch thrown");},()=>store.wood>=torchCost);
 const chores=farmWork(world,hero,ui,store,save,say);
+const crops=playerCrops(world,hero,ui,store,save,say),villageWork=woodWater(world,hero,ui,store,save,say);
+ui.cancelVillageWork=(stow=true)=>{if(ui.chore?.crop)crops.cancel();villageWork.cancel();if(stow)crops.stow?.();};
+ui.saveVillageWork=()=>{crops.flush?.();};
 const bridge=world.crossing=crossing(world,hero,ui,store,save,say,()=>torch.active||torch.throwing||planning||cooking>0);
+const crafting=archeryCraft(world,hero,ui,bow);
 let ingredient="meat";
 let hearth=store.fire?makeFire(scene,store.fire):null,cooking=0,fireClock=0,fuelSave=0;
-world.campClear=(x,z)=>!!store.fire&&Math.hypot(x-store.fire.x,z-store.fire.z)<.98;
+world.campClear=(x,z,pad=.42)=>(!!home&&cabinVegetationClear(store.site,x,z,pad))|| (!!store.fire&&Math.hypot(x-store.fire.x,z-store.fire.z)<.98);
 if(store.fire)world.gx=Infinity;
 const nearFire=()=>!!hearth&&Math.hypot(p.x-store.fire.x,p.z-store.fire.z)<3&&Math.abs(p.y-store.fire.y)<2;
 function tendFire(){
@@ -370,8 +408,9 @@ function beginCooking(){
  if(!nearFire())return say("Approach your campfire (T builds it)");
  if(store.fuel<cookSeconds)return say("Feed the fire with T");
  if(cooking>0)return say("Cooking "+ingredient+"...");
- ingredient=store.eggs?"eggs":store.milk?"milk":"meat";
- if(!store[ingredient])return say("Collect eggs, milk or raw meat first");
+ ingredient=store.eggs?"eggs":store.milk?"milk":store.meat?"meat":"millet";
+ if(!store[ingredient])return say("Collect eggs, milk, raw meat or millet first");
+ if(ingredient==="millet"&&store.water<1)return say("Fetch water (5) for millet porridge");
  cooking=cookSeconds;bow.toggle(false);say((ingredient==="milk"?"Boiling ":"Cooking ")+ingredient+"... stay near the fire");
 }
 function updateFire(dt){
@@ -379,12 +418,12 @@ function updateFire(dt){
  if(store.fuel>0){store.fuel=Math.max(0,store.fuel-dt);fuelSave+=dt;if(fuelSave>8||!store.fuel){fuelSave=0;save();}}
  if(cooking>0){
   if(!grounded||!nearFire()||!store.fuel||ui.recovery){cooking=0;say("Cooking cancelled - ingredients kept");}
-  else{cooking=Math.max(0,cooking-dt);if(cooking===0&&store[ingredient]>0){store[ingredient]--;store.cooked++;store.mealsCooked++;save();say("Cooked meal ready - N to eat");}}
+  else{cooking=Math.max(0,cooking-dt);if(cooking===0&&store[ingredient]>0&&(ingredient!=="millet"||store.water>0)){store[ingredient]--;if(ingredient==="millet")store.water--;store.cooked++;store.mealsCooked++;save();say("Cooked meal ready - N to eat");}}
  }
  hearth.update(fireClock,store.fuel>0,cooking>0);
 }
 function eatMeal(){
- if(store.cooked<1)return say("Cook eggs, milk or meat at the campfire (K)");
+ if(store.cooked<1)return say("Cook eggs, milk, meat or millet at the campfire (K)");
  store.cooked--;store.mealsEaten++;combat.health=Math.min(100,combat.health+35);save();say("Meal eaten - restored up to 35 health");
 }
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -399,19 +438,39 @@ function eatMeal(){
     )
       return;
     e.preventDefault();
+    if (!store.bow) return say(firstBowHint);
     cancel();
+    crops.stow?.();
     bow.toggle(true);
   });
   ui.lowerBow = () => bow.toggle(false);
   addEventListener("keydown", (e) => {
     if (ui.paused || ui.photo || ui.cinematic || e.repeat || ui.boat.aboard) return;
-    if(ui.chore){if(e.code==="KeyX"){bridge.cancel();chores.cancel();e.stopImmediatePropagation();}return;}
+    if(ui.chore?.climb)return;
+    if(ui.chore?.exchange){if(e.code==="KeyX"){ui.cancelExchange?.();e.stopImmediatePropagation();}return;}
+    if(ui.chore?.home){if(e.code==="KeyX"){domestic.stop();e.stopImmediatePropagation();}return;}
+    if(ui.chore){if(e.code==="KeyX"){ui.cancelVillageWork();crafting.cancel();bridge.cancel();chores.cancel();e.stopImmediatePropagation();}return;}
     if (e.code === "KeyX") {
       ui.cancelRecovery();
+      ui.cancelVillageWork();
       cancel();
       return;
     }
+    if(inTrekRegion(p.x,p.z)&&["KeyG","KeyR","KeyB","KeyT","KeyF","KeyC","KeyU","KeyQ","KeyM","KeyL","Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)){e.preventDefault();return say("Trekking area: no gathering or crafting");}
     if (!grounded || ui.recovery) return;
+    if(["Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(planning||cooking||torch.active||torch.throwing)return say("Free your hands and finish your current work first");
+      bow.toggle(false);torch.stow();
+      if(e.code==="Digit4"||e.code==="Digit5"){crops.stow?.();villageWork.begin(e.code);}else crops.begin(e.code);
+      return;
+    }
+    if(["KeyF","KeyB","KeyT","KeyK","KeyN","KeyQ","KeyM","KeyL","KeyC","KeyU","KeyZ","KeyR","KeyG"].includes(e.code))crops.stow?.();
+    if((e.code==="KeyZ"||e.code==="KeyK")&&domestic.begin(e.code,planning||cooking||torch.active||torch.throwing||ui.aim))return;
+    if(e.code==="KeyC"||e.code==="KeyU"){
+      if(torch.active||torch.throwing)return say("Free your hands · Shift+F extinguishes and throws the torch");
+      if(cooking||planning)return say("Finish cooking or building first");
+    }
     if(["KeyQ","KeyM","KeyL"].includes(e.code)){
       if(torch.throwing||cooking)return;
       if(torch.active)return say("Free your hands · Shift+F to put out and throw");
@@ -465,22 +524,28 @@ function eatMeal(){
         save();gatherSites(true);
         break;}
       case "KeyC":
+        if (!store.bow) return say(firstBowHint + " first");
         if (store.wood < 2) return say("Need 2 wood for 6 arrows");
-        store.wood -= 2;
-        store.arrows += 6;
-        say("+6 arrows");
-        save();
+        crafting.begin("arrows",store,()=>{
+          store.wood-=2;
+          store.arrows+=6;
+          save();
+          say("6 arrows stored in the quiver");
+        });
         break;
       case "KeyU": {
         if (store.bow >= 3) return say("Recurve bow fully upgraded");
-        const cost = bowCost[store.bow] - (store.hides ? 2 : 0);
+        const useHide = store.bow > 0 && store.hides > 0;
+        const cost = bowCost[store.bow] - (useHide ? 2 : 0);
         if (store.wood < cost)
           return say("Need " + cost + " wood for " + bows[store.bow]);
-        if (store.hides) store.hides--;
+        crafting.begin("bow",store,()=>{
+        if (useHide) store.hides--;
         store.wood -= cost;
         store.bow++;
-        say(bows[store.bow - 1] + " · greater range and power");
+        say(store.bow === 1 ? "Ash bow crafted · C crafts 6 arrows for 2 wood" : bows[store.bow - 1] + " · greater range and power");
         save();
+        });
         break;
       }
     }
@@ -505,6 +570,8 @@ function eatMeal(){
     strike(damage, name, yaw) {
       if (!combat.active || combat.immune > 0) return;
       ui.cancelRecovery();
+      ui.cancelVillageWork();
+      crafting.cancel();
       cancel();
       combat.health = Math.max(0, combat.health - damage);
       combat.flash = 0.44;
@@ -515,6 +582,7 @@ function eatMeal(){
     },
   };
   ui.combat = combat;
+  const domestic=homeActions(world,hero,ui,store,save,say,bow);
   const burns=playerFire(scene,hero);
   const spine = hero.boneByName.spine_03,
     restore = ui.restorePose;
@@ -524,13 +592,13 @@ function eatMeal(){
     if (unhurt) spine.quaternion.copy(unhurt);
     unhurt = null;
   };
-  return (dt, state, day) => {
+  return (dt, state, day, weather=0) => {
     combat.immune = Math.max(0, combat.immune - dt);
     combat.healIn = Math.max(0, combat.healIn - dt);
     combat.flash = Math.max(0, combat.flash - dt);
     combat.active =
       !ui.boat.aboard && !state.swim && !ui.photo && !ui.cinematic && Math.hypot(p.x, p.z) > 6;
-    if (!combat.healIn && !combat.threat)
+    if (!ui.chore?.home && !combat.healIn && !combat.threat)
       combat.health = Math.min(100, combat.health + dt * 5);
     grounded = state.grounded && !state.swim && !ui.boat.aboard;
     if (!grounded || ui.photo) {
@@ -550,10 +618,11 @@ function eatMeal(){
     const warning=burns.update(p,state,ui.cinematic?0:dt,sources,ui.boat.aboard,combat,say);
     if(warning)combat.threat=warning;
     if (!combat.health) {
+      domestic.cancel();
       burns.reset();
       bow.toggle(false);
       torch.stow();
-      bridge.cancel();chores.cancel();
+      ui.cancelVillageWork();crafting.cancel();bridge.cancel();chores.cancel();
       controller.reset();
       combat.health = 100;
       combat.immune = 6;
@@ -562,8 +631,10 @@ function eatMeal(){
     }
     $("danger").textContent = combat.threat;
     $("vitals").hidden =
-      combat.health === 100 && !combat.threat && !combat.flash;
+      combat.health === 100 && ui.stamina>=99.99 && !ui.chore?.home && !combat.threat && !combat.flash;
     $("health").textContent = Math.ceil(combat.health) + " / 100";
+    $("stamina").textContent=Math.ceil(ui.stamina)+" / 100";
+    $("endurance").style.width=ui.stamina+"%";
     $("bar").style.width = combat.health + "%";
     $("wound").style.opacity = combat.flash * 1.65;
     if (combat.flash > 0 && grounded && !ui.recovery) {
@@ -588,7 +659,11 @@ function eatMeal(){
     updateFire(dt);
     torch.update(dt,state,planning||cooking>0||!!ui.chore);
     chores.update(dt,grounded&&!ui.recovery&&!ui.cinematic&&!planning&&!ui.aim);
+    const villageEnabled=grounded&&!ui.recovery&&!ui.cinematic&&!planning&&!ui.aim&&!ui.photo&&!torch.active&&!torch.throwing&&!cooking;
+    crops.update(dt,villageEnabled,weather);villageWork.update(dt,villageEnabled);
     bridge.update(dt,grounded&&!ui.recovery&&!ui.cinematic&&!planning&&!ui.aim&&!torch.active&&!torch.throwing);
+    crafting.update(dt,grounded&&!ui.cinematic&&!ui.boat.aboard&&!ui.recovery);
+    domestic.update(dt,state,grounded&&!ui.cinematic&&!ui.recovery&&!ui.boat.aboard&&!planning&&!ui.photo);
     const body = grounded && fauna.fallen(p);
     gatherSites();
     timeout -= dt;
@@ -599,7 +674,7 @@ function eatMeal(){
       ghost.color.set(site.ok ? 0x9aefc4 : 0xff6852);
     }
     $("returnCamp").disabled = !home;
-    $("kit").hidden = ui.boat.aboard || state.swim;
+    $("kit").hidden = ui.boat.aboard || state.swim || inTrekRegion(p.x,p.z);
     $("supplies").textContent =
       store.wood + " wood  |  " + (store.rope?store.rope+" rope  |  ":"") + store.stone + " stone" +
       "    ·   " +
@@ -609,8 +684,9 @@ function eatMeal(){
       (store.eggs?" | "+store.eggs+" eggs":"") + (store.milk?" | "+store.milk+" milk":"") +
       (store.cooked ? "  |  "+store.cooked+" cooked" : "") +
       (store.hides ? "   ·   " + store.hides + " hide" : "");
+    const farmStock=$("village-supplies");if(farmStock)farmStock.textContent="Water "+store.water+"/8   ·   "+store.seeds+" seeds   ·   "+store.millet+" millet"+(store.dokoCarrying?"   ·   Doko carried":"");
     $("equipment").textContent =
-      bows[store.bow - 1] + (store.torch ? (" · "+torch.status) : "") +
+      (store.bow ? bows[store.bow - 1] : "Unarmed") + (store.torch ? (" · "+torch.status) : "") +
       (home
         ? "   /   " +
           houses[store.level - 1] +
@@ -619,16 +695,18 @@ function eatMeal(){
           " m"
         : "");
     $("actions").textContent = ui.aim
-      ? ui.equipping
+      ? !store.arrows ? "C Craft 6 arrows · 2 wood   |   Right-click to stow" : ui.equipping
         ? "Unslinging bow…   ·   Hold left to draw"
         : ui.nocking
           ? "Nocking arrow…   ·   Hold left to draw"
           : "Hold left to draw   ·   Release to shoot   ·   Right-click to stow"
       : planning
         ? "B confirm   ·   X cancel"
-        : "Right-click to equip   ·   B " +
+        : (!store.bow ? firstBowHint + "   ·   G gather branches" : !store.arrows ? "C Craft 6 arrows · 2 wood   |   U upgrade bow" : "Right-click to equip   |   C arrows   |   U upgrade bow") + "   ·   B " +
           (home ? "upgrade base" : "build") +
-          "   |   C arrows   |   U bow\nT fire   |   K cook   |   N eat   |   F " + (store.torch?(torch.active?"throw lit · Shift+F put out & throw":"light torch"):"craft torch ("+torchCost+" wood)");
+          "\nT fire   |   K cook   |   N eat   |   F " + (store.torch?(torch.active?"throw lit · Shift+F put out & throw":"light torch"):"craft torch ("+torchCost+" wood)");
+    if(!ui.aim&&!planning&&(ui.cropHint||ui.woodWaterHint||store.dokoCarrying||store.millet>0))$("actions").textContent+="\n1 Plant  ·  2 Water  ·  3 Harvest/doko  ·  4 Chop  ·  5 Fetch water";
+    if(ui.chore?.craft)$("actions").textContent="Crafting · "+Math.ceil(ui.chore.end-ui.chore.t)+"s";
     if (ui.recovery)
       $("actions").textContent = ui.recovery.done ? "" : "X   Cancel";
     const bodyHint =

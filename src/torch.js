@@ -34,10 +34,19 @@ export function makeTorch(
   shaft.color.setHex(0xb88766);
   const char = new T.MeshStandardMaterial({ color: 0x35221a, roughness: 1 });
   const cord = new T.MeshStandardMaterial({ color: 0xab7848, roughness: 1 });
+  const wickPixels=new Uint8Array(48*48*4);
+  for(let y=0;y<48;y++)for(let x=0;x<48;x++){
+    const n=.45+.26*Math.sin(x*1.61+y*.23)+.17*Math.cos(y*2.18-x*.83)+.12*Math.sin(x*4.17-y*3.37);
+    const v=Math.max(0,Math.min(1,(n-.52)*2.3))*(.42+.58*y/47),i=(y*48+x)*4;
+    wickPixels.set([v*231,v*210,v*184,255],i);
+  }
+  const wickMap=new T.DataTexture(wickPixels,48,48);wickMap.colorSpace=T.SRGBColorSpace;wickMap.wrapS=T.RepeatWrapping;wickMap.magFilter=T.LinearFilter;wickMap.needsUpdate=true;
   const hot = new T.MeshStandardMaterial({
-    color: 0x481a09,
-    emissive: 0xff4705,
-    emissiveIntensity: 1.4,
+    color: 0x35231a,
+    emissive: 0xff5b15,
+    emissiveMap:wickMap,
+    roughness:1,
+    emissiveIntensity: 0,
   });
   function part(top, bottom, height, y, mat) {
     const m = new T.Mesh(new T.CylinderGeometry(top, bottom, height, 10), mat);
@@ -56,16 +65,16 @@ export function makeTorch(
       0.046 + i * 0.005,
       0.017,
       0.38 + i * 0.029,
-      i > 2 ? hot : cord,
+      i > 2 ? char : cord,
     ).rotation.z = i % 2 ? 0.14 : -0.16;
   const spare = stick.children[0].clone();
   spare.name = "Belt firewood";
   spare.visible = false;
   scene.add(spare);
   const dropped = groundTorches(world, stick, hot);
-  const flames = makeFlames(fire);
-  fire.scale.setScalar(0.35);
-  const light = new T.PointLight(0xffa54a, 0, 11, 1.75);
+  const flames = makeFlames(fire,"torch");
+  fire.scale.setScalar(0.26);
+  const light = new T.PointLight(0xffa862, 0, 5.2, 2);
   light.name = "Torch glow";
   scene.add(light);
   stick.visible = fire.visible = false;
@@ -281,7 +290,7 @@ export function makeTorch(
         : stage === "throw" && snuff
           ? 0
           : lighting
-            ? ease(age, 2.15, 2.65)
+            ? ease(age, 2.40, 3.13)
             : stage === "carry" || stage === "throw"
               ? 1
               : 0;
@@ -410,18 +419,21 @@ export function makeTorch(
       }
     }
     stick.quaternion.setFromUnitVectors(up, axis);
-    fire.position.copy(stick.position).addScaledVector(axis, 0.446);
-    light.position.copy(fire.position).addScaledVector(up, 0.15);
+    fire.position.copy(stick.position).addScaledVector(axis, 0.515);
+    light.position.copy(fire.position).addScaledVector(up, 0.12);
     const pulse =
       1 +
       0.08 * Math.sin(t * 11) +
       0.046 * Math.sin(t * 23.7) +
       0.033 * Math.cos(t * 7.6);
-    light.intensity =
-      18 * pulse * heat * (lighting ? 0.12 + 0.88 * ease(age, 2.34, 3.2) : 1);
-    hot.emissiveIntensity = 1.6 * pulse * heat;
-    fire.scale.setScalar(0.35 * Math.sqrt(heat));
-    if (heat > 0) flames.update(t, true);
+    // Smolder briefly as the starter contacts the wick; the full flame appears
+    // after the left hand has withdrawn. Keep a handheld flame's photometry local.
+    const smolder=lighting?ease(age,1.88,2.15)*(1-ease(age,2.57,3.04)):0;
+    light.intensity=2.65*pulse*heat+.13*smolder;
+    hot.emissiveIntensity=.84*pulse*heat+.40*smolder;
+    fire.scale.setScalar(Math.max(.001,.26*Math.sqrt(heat)));
+    flames.update(t,heat>.002);
+    if(heat>.002)flames.flames.material.uniforms.level.value*=ease(heat,0,.3);
   }
   return {
     update,

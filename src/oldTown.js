@@ -1,10 +1,7 @@
-import {openRooms,furnish} from "./interiors.js";
+import {furnish} from "./interiors.js";
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import streetUrl from "../old-quarter.glb?url";
-import { oldTown } from "./district.js";
-import { modelBuffer } from "./modelBuffer.js";
+import {oldTown} from "./district.js";
+import {originalQuarter} from "./originalQuarter.js";
 
 // Spatial index for the actual walls, rubble and fences, leaving gaps passable.
 function streetCollision(geometries) {
@@ -47,52 +44,13 @@ function streetCollision(geometries) {
   };
 }
 
-export async function loadOldTown(world) {
-  const data = await modelBuffer(await fetch(streetUrl));
-  const gltf = await new GLTFLoader().parseAsync(data, "");
-  const batches = new Map(),
-    colliders = [];
-  const root = new T.Group();
-  root.name = "Greyhaven • Old Quarter";
-  const scale = 6,
-    streetY = -0.055366;
-  const placement = new T.Matrix4()
-    .makeScale(scale, scale, scale)
-    .setPosition(oldTown.x, oldTown.y + 0.065 - scale * streetY, oldTown.z);
-  gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const g = obj.geometry.clone().applyMatrix4(obj.matrixWorld);
-    g.computeBoundingBox();
-    const b = g.boundingBox;
-    // Seat the raised western apartment block on the same grade as its neighbours.
-    if (b.max.x < -10 && b.min.z < -4) g.translate(0, -0.37, 0);
-    g.applyMatrix4(placement);
-    // The source road dips up to 2.6 m below grade. Preserve its UVs and
-    // shallow relief while keeping the asphalt over the terrain collider.
-    if (b.max.y < oldTown.y + .1 && b.min.y < oldTown.y - 2) {
-      const p = g.attributes.position;
-      for(let i=0;i<p.count;i++) p.setY(i,oldTown.y+.037+(p.getY(i)-oldTown.y)*.012);
-      g.computeVertexNormals();
-      g.computeBoundingBox();
-    }
-    openRooms(g);
-    const mat = obj.material;
-    if (mat.map) mat.map.anisotropy = 4;
-    if (mat.transparent) {
-      mat.transparent = false;
-      mat.alphaTest = 0.38;
-    }
-    if (!batches.has(mat)) batches.set(mat, []);
-    batches.get(mat).push(g);
-    if (b.max.y > oldTown.y + 0.18) colliders.push(g);
-  });
-  for (const [mat, list] of batches) {
-    const mesh = new T.Mesh(mergeGeometries(list), mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    root.add(mesh);
-  }
-  world.shopAt = furnish(root,colliders);
-  world.oldTownBlock = streetCollision(colliders);
-  world.scene.add(root);
+export async function loadOldTown(world){
+ const colliders=[],root=new T.Group();
+ root.name="Greyhaven • Old Quarter";
+ const replacement=originalQuarter(world,root,colliders);
+ world.shopAt=furnish(root,colliders);
+ world.oldTownBlock=streetCollision(colliders);
+ for(const g of colliders)g.dispose();
+ world.scene.add(root);
+ return {root,...replacement};
 }

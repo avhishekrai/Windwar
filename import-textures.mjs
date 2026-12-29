@@ -24,8 +24,32 @@ async function get(url) {
     )
   ).stdout;
 }
-const files = {};
-for (const id of ["pine_bark", "stony_dirt_path", "grass_ground", "rock_01"]) {
+const files = fs.existsSync("polyhaven.json")
+  ? JSON.parse(fs.readFileSync("polyhaven.json", "utf8"))
+  : {};
+for (const id of [
+  "pine_bark",
+  "stony_dirt_path",
+  "grass_ground",
+  "rock_01",
+  "oak_wood_planks",
+  "clay_plaster",
+  "rustic_stone_wall",
+  "roof_slates_02",
+]) {
+  if (
+    ["Diffuse", "nor_gl", "arm"].every((map) => {
+      const name = id + "_" + map + ".jpg";
+      return (
+        files[name] &&
+        fs.existsSync(dest + name) &&
+        createHash("md5")
+          .update(fs.readFileSync(dest + name))
+          .digest("hex") === files[name].md5
+      );
+    })
+  )
+    continue;
   const info = JSON.parse(await get("https://api.polyhaven.com/files/" + id));
   await Promise.all(
     ["Diffuse", "nor_gl", "arm"].map(async (map) => {

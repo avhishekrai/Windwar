@@ -1,4 +1,6 @@
 import { huntingGround, wolfHollow } from "./valleyMap.js";
+import {missionDestination} from "./navigation.js";
+import {alpineSteps,trailSteps,villageDeparture,clueText} from "./everestStory.js";
 export const key = "windward.kirat.1";
 export const home = [9, -21],
   den = wolfHollow,
@@ -293,6 +295,29 @@ export const missions = [
       ],
     ],
   ),
+  chapter("expedition","Baje's Hidden Map",[
+    "Harka Baje • Kiran, an old expedition sketch was left on the high mountain. The blue thread on my satchel is its mark.",
+    "Kiran • I'll follow the trail to Khumbu. If the survey is still there, I'll bring you its message."
+  ],[
+    ["expeditionLetter",home,"Read Baje's old expedition journal beside the communal hearth.",null,"Baje's journal points to a fictional survey case on Everest, tied with blue thread. An expedition guide will meet you only after Base Camp."],
+    ["expeditionDepart",villageDeparture,"Follow the village trail to the departure point. Press Y to travel to Gokyo."]
+  ]),
+  chapter("khumbu","The Trail to Base Camp",[
+    "Kiran • From Gokyo, the road leads across Cho La and through the Khumbu.",
+    "At Base Camp a guide waits; the mountain will not forgive impatience."
+  ],[
+    ...trailSteps.map(name=>[name,null,"Follow the marked trek through each stop."]),
+    ["meetNims",null,"Meet Nims Dai at Base Camp and speak to him.",null,"Nims Dai joined the fictional expedition as guide at Base Camp."]
+  ]),
+  chapter("everestClue","The Summit's Secret",[
+    "Kiran • The survey sketch shows a stone chamber under Whiteveil. Baje, what did they find?",
+    "Harka Baje • When the snow melts, we'll follow the spring together. The forest still has a story to tell."
+  ],[
+    ["summitApproach",null,"Walk with Nims Dai to the fixed rope."],
+    ["summitClue",null,"Reach Everest's summit and examine the blue-threaded survey case.",null,clueText],
+    ["summitDescent",null,"Descend safely to the climbing station."],
+    ["returnClue",home,"Return to Kirat and show Baje the sketch at the communal hearth.",null,"Baje confirmed the sketch. A sealed chamber beneath Whiteveil is the next mystery."]
+  ]),
 ];
 const xy = (o) => o && [o.x, o.z];
 export const valid = (s) =>
@@ -331,6 +356,8 @@ export function expedition(storage, ui) {
         progress: 1,
       };
     let { desc, point: target, cost, name, m } = a;
+    let destination=missionDestination[name]||m.title;
+    if(alpineSteps.includes(name)){target=villageDeparture;destination="Departure for Gokyo";desc="Return to the departure marker and press Y to resume the Himalayan expedition.";}
     if (typeof target === "string")
       target = xy(target === "boat" ? b.root.position : c[target]);
     const speaker = ui.speaker?.(name);
@@ -344,15 +371,22 @@ export function expedition(storage, ui) {
           .join(" · ") + " · Y";
     if(name==="thread"&&!c.crossed){
       target=c.bridge?[61,-82]:[36,-82];
+      destination=c.bridge?"East bridge landing":"West bridge landing · rope and repair";
       desc=c.bridge?"Walk from the west landing across the repaired bridge. Look for Harka’s blue thread.":"Bir and Tara will help. Gather 10 wood with G, take the rope at the west landing with G and press R to repair.";
       detail=c.bridge?"Cross on foot":Math.min(10,c.wood)+"/10 wood · "+(c.rope||0)+"/2 rope";
     }
-    if (cost?.cooked && !c.cooked) {
-      target = (c.meat||c.eggs||c.milk) ? xy(c.fire) : huntingGround;
-      desc = c.meat||c.eggs||c.milk
-        ? "K cooks eggs, milk or meat at the lit hearth. Save the meal for delivery."
-        : "Collect eggs or milk at the farm, or follow the marker west to hunt. G harvests meat.";
-      detail = "Need 1 cooked meal";
+    const rawFood=!!(c.meat||c.eggs||c.milk||c.millet&&c.water);
+    const needWater=!rawFood&&c.millet>0;
+    if (cost?.cooked && (c.cooked??0)<cost.cooked) {
+      target = rawFood ? (xy(c.fire)||home) : needWater?[6,-14.5]: (!c.bow||!c.arrows?[ -2.93,-17.52 ]:huntingGround);
+      destination=rawFood?(c.fire?"Your campfire · cook food":"Aama\u0027s kitchen · cook food"):needWater?"Communal water stand - fetch water":(!c.bow||!c.arrows?"Village chicken coop · collect eggs":"Deep Alder Forest · gather food");
+      desc = rawFood
+          ? c.fire?"K cooks eggs, milk, meat or millet porridge at the lit hearth. Save the meal for delivery.":"Visit Aama\u0027s home for a lit chulo or build your campfire (T). K cooks food."
+        : needWater?"Fetch water with 5 at the communal stand, then cook millet porridge (K).": c.bow===0
+          ? "Collect eggs or milk at the farm, or harvest millet and fetch water. To hunt, craft an Ash bow (U) and arrows (C) before heading west."
+          : c.arrows===0 ? "Collect eggs, milk or millet at the farm, or craft arrows (C) and hunt west of the village."
+          : "Collect eggs, milk or millet, or follow the marker west to hunt. G harvests meat.";
+      detail = (c.cooked??0)+"/"+cost.cooked+" cooked meals";
     }
     if (name === "build") detail = c.wood + " / 10 wood";
     if (name === "fire") detail = "3 wood + 3 stone";
@@ -360,14 +394,15 @@ export function expedition(storage, ui) {
       desc =
         "Pack 2 cooked meals for the far villages. Patch the boat with Y before boarding.";
       detail = c.cooked + "/2 meals · " + Math.min(c.wood, 4) + "/4 wood";
-      if (c.fire) target = (c.meat||c.eggs||c.milk) ? xy(c.fire) : huntingGround;
+      target = rawFood ? (xy(c.fire)||home) : needWater?[6,-14.5]: (!c.bow||!c.arrows?[-2.93,-17.52]:huntingGround);
+      destination=rawFood?(c.fire?"Your campfire · cook food":"Aama\u0027s kitchen · cook food"):needWater?"Communal water stand - fetch water":(!c.bow||!c.arrows?"Village chicken coop · collect eggs":"Deep Alder Forest · gather food");
     }
     if (name === "repair" && b.aboard)
       desc = "Press E to leave the boat, then Y to repair it from alongside.";
     if (name === "choice") detail = "Y Rescue · X Leave";
     if (name === "row") {
-      if (!b.aboard) target = xy(b.root.position);
-      else if (b.root.position.z > -185) target = [0, -195];
+      if (!b.aboard){target=xy(b.root.position);destination="Rowboat · board here"}
+      else if (b.root.position.z > -185){target=[0,-195];destination="Alder Lake · open water"}
       detail = Math.floor(rowed) + " / 60 m · reach inlet";
       f = Math.min(0.95, rowed / 60);
     }
@@ -379,12 +414,19 @@ export function expedition(storage, ui) {
     if (name === "escort")
       detail = "Baje · " + Math.round(ui.gap || 0) + " m behind";
     const distance = target ? Math.hypot(p.x - target[0], p.z - target[1]) : 0;
+    const nonInteract=["build","fire","row","escort","dry","listen","camp"];
+    const canAfford=!cost||Object.entries(cost).every(([k,v])=>(c[k]??0)>=v);
+    const atSpeaker=!speaker||distance<=2.65&&Math.abs(p.y-speaker.y)<1.75;
+    const canInteract=!!target&&!b.aboard&&!nonInteract.includes(name)&&!(name==="thread"&&!c.crossed)&&!(name==="repair"&&(c.cooked??0)<2)&&canAfford&&atSpeaker&&distance<=(name==="cave"?8:4);
+    const hints={expeditionLetter:"Y Read Baje’s expedition journal",expeditionDepart:"Y Travel to Gokyo",returnClue:"Y Show Baje the summit sketch",bag:"Y Inspect Baje\u0027s satchel",aama:"Y Give the bag to Aama",meal:"Y Share a cooked meal",thread:"Y Inspect the blue thread",hut:"Y Search Baje\u0027s hut",tracks:"Y Examine the tracks",prints:"Y Inspect the footprints",maya:"Y Talk to Maya",repair:"Y Patch the rowboat",landing:"Y Deliver the meal",cave:"Y Investigate the opening",ledger:"Y Collect the ledger",water:"Y Clear the spring",plant:"Y Plant the seedlings",rescue:"Y Help the stranded family",grain:"Y Recover the seed baskets",choice:"Y Rescue Dhanraj / X Leave",harka:"Y Help Harka Baje",rebuild:"Y Repair the communal hearth",harvest:"Y Share food at the gathering",dance:"Y Join the gathering"};
     return {
       title: m.title,
       desc,
       detail: detail + "   ·   J Journal",
       target,
+      destination,
       distance,
+      interaction:canInteract?(hints[name]||"Y Continue mission"):"",
       progress: (s.i - m.start + f) / m.size,
     };
   }
@@ -395,6 +437,7 @@ export function expedition(storage, ui) {
     if (!a || dt <= 0) return;
     const { name, m, cost } = a,
       o = objective(p, b, c);
+    if(alpineSteps.includes(name))return;
     if(name==="thread"&&!c.crossed)return;
     let ok = false;
     if (name === "build") ok = c.level > 0;
@@ -477,6 +520,7 @@ export function expedition(storage, ui) {
   return {
     update,
     objective,
+    advanceAlpine(name){const a=current();if(!a||a.name!==name||!alpineSteps.includes(name))return false;s.i++;save();return {mission:a.m,complete:current()?.m!==a.m,note:a.note||""};},
     save,
     markIntro() {
       s.introSeen = true;

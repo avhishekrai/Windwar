@@ -1,10 +1,11 @@
 import * as T from "three";
+import {snowLiftAt} from "./snowAccumulation.js";
 // Rotate existing leg segments in world space, preserving bone lengths and ankle orientation.
 // A stable anatomical knee pole avoids the backwards-knee flip when the target is nearly at full extension.
 const gaitMemory=new WeakMap();
 export function clearFooting(hero){gaitMemory.delete(hero);}
 export const strideSpeed={walk:1.57,run:3.85,crouch_fwd_l:1.36};
-export const movementSpeed={walk:1.85,run:4.7,crouch_fwd_l:1.32};
+export const movementSpeed={walk:2.14,run:5.3,crouch_fwd_l:1.32};
 const point = (b) => b.getWorldPosition(new T.Vector3());
 const orientation = (b) => b.getWorldQuaternion(new T.Quaternion());
 export function aim(bone, end, target) {
@@ -54,7 +55,7 @@ export function plantFeet(hero, world, options={}) {
     const a = point(hip),
       b = point(knee),
       c = rawFeet[side]?.ankle??point(foot);
-    const floor=world.sample(c.x,c.z).h;
+    const baseGround=world.sample(c.x,c.z),floor=baseGround.h;
     const upper=a.distanceTo(b),lower=b.distanceTo(point(foot));
     if(upper<.05||lower<.05)continue; // Simplified gameplay test rigs have no physical legs.
     const sole=hero.visual?.mesh?.name==="MainCharacterFBX"?.045:0;
@@ -74,6 +75,14 @@ export function plantFeet(hero, world, options={}) {
     // An extra sole-clearance constraint handles a raised toe or heel ahead of the ankle.
     const minRise=Math.max(ground+.093-c.y,heelGround+.089-c.y,toeGround+.038-toePoint.y);
     if(minRise>target.y-c.y)target.y=c.y+Math.min(.52,minRise);
+    // Snow is loose above the firm ground. Leave the planted foot buried,
+    // but raise the swing foot over the powder instead of dragging its toe.
+    if(walking&&options.moving&&Math.abs(ground-floor)<.035){
+      const up=1/Math.sqrt(1+(baseGround.slope||0)**2);
+      const powder=snowLiftAt({x:c.x,y:floor,z:c.z},up);
+      const swing=Math.max(T.MathUtils.smoothstep(c.y-hero.root.position.y,.135,.235),T.MathUtils.smoothstep(toePoint.y-hero.root.position.y,.06,.16));
+      target.y+=powder*swing*.94;
+    }
     // During the planted half of a gait cycle, keep the shoe on its near-stationary world position.
     // Detect stance from the raw animated ankle and toe, independently of the character's movement.
     const relative=c.clone().sub(hero.root.position).dot(forward);

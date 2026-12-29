@@ -142,6 +142,7 @@ export function archery(
   }
   const socket = bowSling(hero, wrap, metal);
   const quiver = makeQuiver(hero, arrow, wrap, metal);
+  socket.visible = quiver.mount.visible = store.bow > 0;
   let loading = 0,
     empty = true;
   rig.add(arrow);
@@ -179,6 +180,7 @@ export function archery(
     charge = 0;
   const reticle = document.getElementById("reticle");
   function toggle(allow) {
+    if (allow && !store.bow) return;
     if (!allow && !ui.aim) return;
     ui.aim = allow && !ui.aim;
     // A second toggle reverses the same animation instead of teleporting
@@ -243,6 +245,32 @@ export function archery(
   });
   addEventListener("blur", () => toggle(false));
   canvas.addEventListener("pointercancel", () => toggle(false));
+  function flex(bend, raised) {
+      // Flex increases from the rigid riser to the tips. The string follows both tips.
+      for (const limb of limbs)
+        if (limb.userData.bend !== bend) {
+          limb.userData.bend = bend;
+          for (const section of limb.children) {
+            const a = section.geometry.attributes.position,
+              base = section.userData.rest;
+            for (let i = 0; i < a.count; i++) {
+              const y = base[i * 3 + 1],
+                f = T.MathUtils.clamp((Math.abs(y) - 0.14) / 0.61, 0, 1);
+              a.setY(i, y - Math.sign(y) * 0.057 * f * f * f * bend);
+              a.setZ(i, base[i * 3 + 2] + 0.117 * f * f * bend);
+            }
+            a.needsUpdate = true;
+            section.geometry.computeVertexNormals();
+          }
+        }
+      const pos = string.geometry.attributes.position;
+      const depth = 0.213 + 0.407 * bend;
+      pos.setXYZ(0, 0, 0.75 - 0.057 * bend, 0.199 + 0.117 * bend);
+      pos.setXYZ(1, 0.025 * raised, 0, depth);
+      pos.setXYZ(2, 0, -(0.75 - 0.057 * bend), 0.199 + 0.117 * bend);
+      pos.needsUpdate = true;
+    return depth;
+  }
   function update(dt, carry) {
     elapsed += dt;
     const looking = bowLooking();
@@ -286,9 +314,10 @@ export function archery(
 
     const raised = T.MathUtils.smoothstep(lift, 0.55, 1);
     const first = ui.first || !hero.root.visible;
-    rig.visible = !first || lift > 0;
+    socket.visible = quiver.mount.visible = store.bow > 0;
+    rig.visible = store.bow > 0 && (!first || lift > 0);
     quiver.grip(T.MathUtils.smoothstep(lift, gripAt - 0.095, gripAt + 0.01));
-    if (rig.visible) {
+    if (rig.visible && !ui.chore?.rack?.active) {
       const parent = first ? camera : lift === 0 ? socket : world.scene;
       if (rig.parent !== parent) parent.add(rig);
       support.visible = first;
@@ -340,29 +369,7 @@ export function archery(
           ? lastDraw * Math.exp(-elapsed * 22) * Math.cos(elapsed * 65)
           : 0;
       const bend = draw + spring;
-      // Flex increases from the rigid riser to the tips. The string follows both tips.
-      for (const limb of limbs)
-        if (limb.userData.bend !== bend) {
-          limb.userData.bend = bend;
-          for (const section of limb.children) {
-            const a = section.geometry.attributes.position,
-              base = section.userData.rest;
-            for (let i = 0; i < a.count; i++) {
-              const y = base[i * 3 + 1],
-                f = T.MathUtils.clamp((Math.abs(y) - 0.14) / 0.61, 0, 1);
-              a.setY(i, y - Math.sign(y) * 0.057 * f * f * f * bend);
-              a.setZ(i, base[i * 3 + 2] + 0.117 * f * f * bend);
-            }
-            a.needsUpdate = true;
-            section.geometry.computeVertexNormals();
-          }
-        }
-      const pos = string.geometry.attributes.position;
-      const depth = 0.213 + 0.407 * bend;
-      pos.setXYZ(0, 0, 0.75 - 0.057 * bend, 0.199 + 0.117 * bend);
-      pos.setXYZ(1, 0.025 * raised, 0, depth);
-      pos.setXYZ(2, 0, -(0.75 - 0.057 * bend), 0.199 + 0.117 * bend);
-      pos.needsUpdate = true;
+      const depth=flex(bend,raised);
       arrow.visible = taken && (!first || time > 0.79);
       arrow.rotation.set(0, 0, 0);
       arrow.position.set(0.025, 0, depth);
@@ -438,5 +445,5 @@ export function archery(
       }
     }
   }
-  return { toggle, update, quiver };
+  return { toggle, update, quiver, rig, arrow, string, wood, socket, flex };
 }

@@ -58,5 +58,65 @@
     "size": 798807,
     "md5": "d5a1d0797aaeb1ac3520504911058903",
     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_nor_gl_1k.jpg"
+  },
+  "oak_wood_planks_nor_gl.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_wood_planks/oak_wood_planks_nor_gl_1k.jpg",
+    "md5": "6a71c23551887b77b29623bb871aefbf",
+    "size": 392213
+  },
+  "oak_wood_planks_Diffuse.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_wood_planks/oak_wood_planks_diff_1k.jpg",
+    "md5": "e9e25ac7abcc482f73214fda23e2de25",
+    "size": 696814
+  },
+  "oak_wood_planks_arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_wood_planks/oak_wood_planks_arm_1k.jpg",
+    "md5": "acda23b587f7485d8c9c1d2c035e421f",
+    "size": 959397
+  },
+  "clay_plaster_Diffuse.jpg": {
+    "size": 354209,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+    "md5": "aab6ac83dcf134a370279825de143c26"
+  },
+  "clay_plaster_nor_gl.jpg": {
+    "size": 784921,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_nor_gl_1k.jpg",
+    "md5": "82e9cc526a00b3b8fddf7e43c40bdb38"
+  },
+  "clay_plaster_arm.jpg": {
+    "size": 385592,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_arm_1k.jpg",
+    "md5": "55fabcbfc3c70876b9101345b8e1f0ac"
+  },
+  "rustic_stone_wall_arm.jpg": {
+    "size": 723204,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_arm_1k.jpg",
+    "md5": "c60b3be9dae48b30c35063d07d55f584"
+  },
+  "rustic_stone_wall_Diffuse.jpg": {
+    "size": 849830,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_diff_1k.jpg",
+    "md5": "014971b9fd0cfe7b10dc9ce16a662c05"
+  },
+  "rustic_stone_wall_nor_gl.jpg": {
+    "size": 1206685,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_nor_gl_1k.jpg",
+    "md5": "a4aa6b2dcfbeb81afc46bc4547be69fb"
+  },
+  "roof_slates_02_arm.jpg": {
+    "size": 224234,
+    "md5": "2727e9ad576a3d22c90a6936346161c0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_02/roof_slates_02_arm_1k.jpg"
+  },
+  "roof_slates_02_Diffuse.jpg": {
+    "size": 515626,
+    "md5": "d7683ac63f6d46159790186f2e19919f",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_02/roof_slates_02_diff_1k.jpg"
+  },
+  "roof_slates_02_nor_gl.jpg": {
+    "size": 763206,
+    "md5": "e661093ac3305df7de9159ad07ef5f75",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_02/roof_slates_02_nor_gl_1k.jpg"
   }
 }

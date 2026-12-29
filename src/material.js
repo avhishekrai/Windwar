@@ -1,3 +1,5 @@
+import {mountainAtlas} from "./textures.js";
+import {snowfallDepth,snowLayerGLSL} from "./snowAccumulation.js";
 import {burnMap,burnOrigin,burnShader} from "./burnMap.js";
 import { applyScans } from "./terrainTextures.js";
 import {sierraUniforms,causticGLSL,causticEconomyGLSL} from "./sierraSurface.js";
@@ -67,20 +69,22 @@ export function groundMaterial(far = false,q=1) {
     new T.MeshStandardMaterial({ roughness: 0.92, side: T.DoubleSide }),
     far ? "distant" : "land",
     (s) => {
-      Object.assign(s.uniforms,{burnMap,burnOrigin});
+      Object.assign(s.uniforms,{burnMap,burnOrigin,snowfallDepth});
       s.uniforms.grit = { value: maps };
+      s.uniforms.himalaya={value:mountainAtlas};
       if(!far)Object.assign(s.uniforms,sierraUniforms);
       s.vertexShader =
-        "attribute vec4 biome; varying vec4 cover; varying vec3 loc,axis;\n" +
+        snowLayerGLSL + "\nattribute vec4 biome; varying vec4 cover; varying vec3 loc,axis;\n" +
         s.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\ncover=biome;loc=position;axis=normalize(normal);",
+          "#include <begin_vertex>\ncover=biome;loc=position;axis=normalize(normal);transformed.y+=snowSurfaceLift(loc,axis.y);",
         );
       s.fragmentShader =
         `
 ${burnShader}
+${snowLayerGLSL}
 varying vec4 cover; varying vec3 loc,axis;
-uniform sampler2D grit;uniform vec3 hiker;uniform float elapsed,rainfall;
+uniform sampler2D grit,himalaya;uniform vec3 hiker;uniform float elapsed,rainfall;
 ${far?"":"uniform sampler2D sierraSlope; uniform float sierraForce,sierraDay; uniform vec3 sierraSun;\n"+(q>=2?causticGLSL:causticEconomyGLSL)}
 vec4 tri(vec3 p){
 ${far ? "return texture2D(grit,p.xz+p.y*.44);" : ""} vec3 w=pow(abs(axis),vec3(4.));w/=dot(w,vec3(1.));
@@ -106,11 +110,26 @@ rock*=.76+.23*macro.r+.1*sin(loc.y*.31+macro.r*28.+loc.x*.13);
 float stone=smoothstep(.17,.91,cover.z+fleck*.53);
 vec3 albedo=mix(turf,rock,stone);
 albedo=mix(albedo,vec3(.98,1.,1.),smoothstep(.24,.76,cover.w+fleck*.45));
+// Match the two height-field footprints. Keep triplanar detail at walking distance.
+vec2 ePos=loc.xz-vec2(0.,-1295.);
+float valley=smoothstep(0.,145.,max(abs(loc.x+80.)-275.,abs(loc.z+270.)-450.));
+float gw=min(valley,max(smoothstep(95.,295.,abs(loc.x)),smoothstep(30.,135.,abs(loc.z+790.))));
+float ew=smoothstep(550.,865.,length(loc.xz+vec2(0.,250.)))*(1.-smoothstep(165.,425.,abs(loc.x))*smoothstep(-1520.,-1125.,loc.z))*smoothstep(0.,395.,min(1600.-abs(ePos.x),952.-abs(ePos.y)));
+vec2 gUV=clamp(vec2(.5,1./3.)+loc.xz/vec2(10200.,-15300.),vec2(.0002),vec2(.9998,.66645));
+vec2 eUV=vec2(.5,5./6.)+ePos/vec2(3200.,-5712.);
+vec3 gokyoRGB=texture2D(himalaya,gUV).rgb;
+vec3 everestRGB=texture2D(himalaya,eUV).rgb;
+float scanMix=mix(.42,.92,smoothstep(15.,155.,distance(cameraPosition,loc)))*smoothstep(.5,6.,loc.y);
+albedo=mix(albedo,gokyoRGB*.83+vec3(.028,.032,.038),gw*scanMix);
+albedo=mix(albedo,everestRGB*.82+vec3(.04,.048,.055),ew*scanMix);
 float puddle=rainfall*smoothstep(.88,1.,axis.y)*(1.-smoothstep(.28,.53,grain.r));
 float cloud=texture2D(grit,loc.xz*.0014+elapsed*.0006).r;
 diffuseColor.rgb=albedo*clamp(.96+fleck*1.24,.35,1.65)*(.66+cloud*.73)*(1.-rainfall*.24);
 float soot=smoothstep(.06,.9,scorchAt(loc.xz)+fleck*.12);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.018,.014)*(.52+grain.r),soot);
+float depositSnow=snowCoating(loc,axis.y,grain.r,dirt*.76);
+vec3 freshSnow=vec3(.84,.90,.96)*(.91+.09*micro.r)*(.91+.09*cloud);
+diffuseColor.rgb=mix(diffuseColor.rgb,freshSnow,depositSnow);
 vec3 contact=loc-hiker;diffuseColor.rgb*=1.-.52*exp(-dot(contact,contact)*7.);if(loc.y<0.) {
  float waterDepth=-loc.y;
  diffuseColor.rgb*=mix(vec3(.82,.91,.88),vec3(.39,.73,.77),smoothstep(.15,4.8,waterDepth));
@@ -120,12 +139,22 @@ vec3 contact=loc-hiker;diffuseColor.rgb*=1.-.52*exp(-dot(contact,contact)*7.);if
           )
           .replace(
             "#include <roughnessmap_fragment>",
-            "#include <roughnessmap_fragment>\n roughnessFactor=clamp(.95-rainfall*.26-puddle*.61+fleck*.1,.06,1.);",
+            "#include <roughnessmap_fragment>\n roughnessFactor=clamp(.95-rainfall*.26-puddle*.61+fleck*.1,.06,1.);roughnessFactor=mix(roughnessFactor,.91,depositSnow);",
           )
           .replace(
             "#include <normal_fragment_maps>",
-            "#include <normal_fragment_maps>\n normal=normalize(normal+vec3(micro.ba+grain.ba-1.,0.)*.6*(1.-puddle));",
+            "#include <normal_fragment_maps>\n normal=normalize(normal+vec3(micro.ba+grain.ba-1.,0.)*.6*(1.-puddle)*(1.-depositSnow*.72));",
           );
+      // Keep upper snowfields visible above valley haze, fading before the streaming edge.
+      s.fragmentShader=s.fragmentShader.replace("#include <fog_fragment>",`
+        #if defined(USE_FOG) && defined(FOG_EXP2)
+        float air=1.-.55*ew*smoothstep(190.,475.,loc.y);
+        float mist=1.-exp(-pow(fogDensity*vFogDepth*air,2.));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,max(mist,ew*smoothstep(${[730,1180,1320,1580][q]}.0,${[880,1350,1500,1810][q]}.0,vFogDepth)));
+        #else
+        #include <fog_fragment>
+        #endif
+      `);
       if (!far) applyScans(s);
     },
   );

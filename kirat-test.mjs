@@ -27,6 +27,10 @@ for (const rescue of [true, false]) {
     tick = valley({ scene, heightAt: height, landmarks: [] }, ui, {
       drum() {},
     });
+  const houseMesh = scene.getObjectByName("Hillside house");
+  assert.deepEqual(houseMesh.geometry.groups.map(group => houseMesh.material[group.materialIndex].name),
+    ["wood","plaster","stone","slate","plain"]);
+  assert.equal(houseMesh.geometry.groups.reduce((n,group)=>n+group.count,0),houseMesh.geometry.index.count);
   const update = () => engine.update(0.05, p, b, c);
   const act = () => {
     engine.act("KeyY");
@@ -96,11 +100,57 @@ for (const rescue of [true, false]) {
   }
   assert.deepEqual(
     completed,
-    missions.map((m) => m.id),
+    missions.slice(0,12).map((m) => m.id),
   );
   assert.equal(engine.state.rescue, rescue);
   assert.equal(c.cooked, 0);
   assert.equal(engine.state.stage, 12);
   assert.equal(engine.state.respect, rescue ? 60 : 55);
   console.log("All chapters and save round trips passed. Rescue", rescue);
+}
+
+// Exercise the same clock, doorway and collision checks as the village update.
+{
+ const scene=new T.Scene(),world={scene,heightAt:()=>5,landmarks:[]};
+ let known=false;
+ const ui={knows:()=>known},p=new T.Vector3(8,5,-22.5);
+ const tick=valley(world,ui,{drum(){}});
+ const aama=scene.getObjectByName("Aama"),door=scene.getObjectByName("Aama door");
+ const run=(hour,n,step="bag")=>{
+ for(let i=0;i<n;i++)tick(.05,p,{stage:1,step},{distance:40},0,hour);
+ };
+ const blocked=()=>world.houseBlock(8,5.28,-23.34,.29,1.47);
+ run(16,150);
+ assert(scene.getObjectByName("Communal hearth").getObjectByName("Glowing charcoal").parent.visible,"Fire under Aama's communal pot");
+ p.x=9.05; // Stand beside the doorway, not in the resident's path.
+ run(18.4,300);
+ assert.ok(aama.position.distanceTo(new T.Vector3(8.76,5.16,-25.18))<.06);
+ assert.ok(scene.getObjectByName("Chulo glow").intensity>0);
+ assert.ok(blocked(),"A visitor needs to meet the resident");
+ known=true;run(18.4,24);
+ assert.ok(door.rotation.y>1.45&&!blocked());
+ assert.equal(world.houseFloor(8,-25,5),5.16);
+ assert.ok(world.houseBlock(9.35,5.44,-25,.29,1.47));
+ run(22,500);
+ assert.ok(aama.userData.sleeping&&aama.position.z<-27,"Aama sleeps in the private bedroom");
+ const d=world.household.doors.find(d=>d.owner==="Dipa");
+ assert.equal(d.beds.length,2);
+ assert.notEqual(d.beds[0].room,d.beds[1].room);
+ assert(scene.getObjectByName("Dipa").userData.sleeping&&scene.getObjectByName("Kaji").userData.sleeping);
+ assert.equal(scene.getObjectByName("Chulo glow").intensity,0);
+ run(9,400);
+ assert(!aama.userData.sleeping);
+ assert.ok(aama.position.z>-23.1,"Returns to outdoor work");
+ console.log("Indoor cooking, door access, raised floor, hearth, rest and morning departure passed.");
+}
+
+
+{
+ const {sleepClock}=await import("./src/night.js");
+ for(const start of [7,18.5,23,0,5.99]){
+   let hour=start;const job={kind:"bed",t:6.35};
+   for(let i=0;i<300&&!job.exiting;i++)hour=sleepClock(hour,job,.05);
+   assert.equal(hour,6);assert(job.exiting&&job.morning);
+ }
+ assert(sleepClock(21,{kind:"bed",exiting:true,t:2},.05)<21.01);
 }

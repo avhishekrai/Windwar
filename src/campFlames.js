@@ -22,7 +22,7 @@ const vertex = `
  #include <fog_vertex>
  }`;
 const fragment = `
- uniform float fireTime,level;
+ uniform float fireTime,level,brightness;
  varying vec2 uvFlame;varying float seed;
  #include <fog_pars_fragment>
  float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -32,14 +32,17 @@ const fragment = `
  float y=uvFlame.y,x=(uvFlame.x-.5)*2.;
  float t=fireTime;
  vec2 flow=vec2(x*2.3+seed*1.91,y*5.0-t*3.6);
+ // Fine, upward-streaming filaments break up the body of each flame.
  float turbulence=cloud(flow);
+ float thread=n(vec2(flow.x*5.+turbulence*4.,flow.y*2.-t*2.8));
+ turbulence+=.13*(thread-.5);
  float shift=(cloud(vec2(y*4.2-t*2.4,seed+3.1))-.5)*(.15+.90*y);
  float radius=(.72-.57*y)*(.78+.38*n(vec2(seed,t*3.5-y*6.)));
  float body=radius-abs(x-shift)+(turbulence-.5)*(.30+.45*y);
  float edge=smoothstep(-.07,.09,body);
  float fade=smoothstep(0.,.07,y)*(1.-smoothstep(.66,.99,y));
  float holes=smoothstep(.18,.40,turbulence+.22*(1.-y));
- float alpha=clamp(edge*fade*holes*level*.88,0.,.88);
+ float alpha=clamp(smoothstep(0.,.13,y)*edge*fade*holes*level*.88,0.,.88);
  if(alpha<.008)discard;
  float hot=smoothstep(.03,.48,body)*(1.-smoothstep(.35,.92,y));
  vec3 outer=vec3(1.18,.075,.006);
@@ -47,33 +50,36 @@ const fragment = `
  vec3 yellow=vec3(3.20,1.23,.17);
  vec3 col=mix(outer,orange,smoothstep(.03,.33,body));
  col=mix(col,yellow,hot*(.73+.27*turbulence));
- col*=.84+.30*turbulence;
- gl_FragColor=vec4(col,alpha);
+ col*=.75+.36*turbulence+.19*thread;
+ col+=vec3(.82,.63,.34)*smoothstep(.6,.96,hot)*smoothstep(.23,.84,thread);
+ gl_FragColor=vec4(col*brightness,alpha);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
  }`;
-export function makeFlames(root){
+export function makeFlames(root,profile="camp"){
+ const handheld=profile==="torch",count=handheld?5:COUNT,sparkCount=handheld?8:SPARKS;
+ const brightness=handheld?.58:.86;
  const g=new T.InstancedBufferGeometry();
  g.setAttribute("position",new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3));g.setIndex([0,1,2,2,1,3]);
  let centers=[],shapes=[];
- for(let i=0;i<COUNT;i++){
-   const a=i*2.39996,r=i<3?.09:.20;
-   centers.push(Math.cos(a)*r,.13+(i%3)*.035,Math.sin(a)*r);
-   shapes.push(i<3?.42:.26+(i%2)*.05,i<3?.77+i*.085:.43+(i%3)*.105,i*2.73+.62);
+ for(let i=0;i<count;i++){
+   const a=i*2.39996,r=handheld?(i<2?.075:.13):(i<3?.09:.20);
+   centers.push(Math.cos(a)*r,(handheld?.035:.13)+(i%3)*.025,Math.sin(a)*r);
+   shapes.push(handheld?(i<2?.44:.26+(i%2)*.05):(i<3?.42:.26+(i%2)*.05),handheld?(i<2?.68+i*.15:.40+(i%3)*.12):(i<3?.77+i*.085:.43+(i%3)*.105),i*2.73+.62);
  }
  g.setAttribute("flameCenter",new T.InstancedBufferAttribute(new Float32Array(centers),3));
  g.setAttribute("flameShape",new T.InstancedBufferAttribute(new Float32Array(shapes),3));
- g.instanceCount=COUNT;g.boundingSphere=new T.Sphere(new T.Vector3(0,.4,0),1.5);
+ g.instanceCount=count;g.boundingSphere=new T.Sphere(new T.Vector3(0,.4,0),1.5);
  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,fog:true,toneMapped:true,
- uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{fireTime:{value:0},air:{value:0},level:{value:1}}]),vertexShader:vertex,fragmentShader:fragment});
+ uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{fireTime:{value:0},air:{value:0},level:{value:1},brightness:{value:brightness}}]),vertexShader:vertex,fragmentShader:fragment});
  material.uniforms.airflow=windDirection;
  const flames=new T.Mesh(g,material);flames.name="Animated turbulent flames";flames.renderOrder=1;root.add(flames);
- const sg=new T.BufferGeometry(),positions=new Float32Array(SPARKS*3),sizes=new Float32Array(SPARKS);
+ const sg=new T.BufferGeometry(),positions=new Float32Array(sparkCount*3),sizes=new Float32Array(sparkCount);
  sg.setAttribute("position",new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));sg.setAttribute("strength",new T.BufferAttribute(sizes,1).setUsage(T.DynamicDrawUsage));
  sg.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),3);
  const sm=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,toneMapped:true,
- vertexShader:`attribute float strength;varying float heat;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;heat=strength;gl_PointSize=clamp((8.+8.*strength)/max(-mv.z,.4),1.,4.);}`,
+ uniforms:{sparkScale:{value:handheld?.55:1}},vertexShader:`uniform float sparkScale;attribute float strength;varying float heat;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;heat=strength;gl_PointSize=clamp(sparkScale*(8.+8.*strength)/max(-mv.z,.4),.75,4.*sparkScale);}`,
  fragmentShader:`varying float heat;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.08,1.,r))*heat;gl_FragColor=vec4(2.5,.58,.045,a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -82,12 +88,12 @@ export function makeFlames(root){
  function update(t,lit){
   flames.visible=sparks.visible=lit;material.uniforms.fireTime.value=t;material.uniforms.air.value=wind.value;material.uniforms.level.value=.97-rainStrength.value*.16;
   if(!lit)return;
-  for(let i=0;i<SPARKS;i++){
+  for(let i=0;i<sparkCount;i++){
     const h=(t*(.34+(i%5)*.065)+i*.381966)%1,a=i*2.39996;
     positions[i*3]=Math.cos(a)*(.13+h*.38)+h*h*wind.value*.33*windDirection.value.x;
-    positions[i*3+1]=.29+h*(1.3+(i%4)*.2);
+    positions[i*3+1]=(handheld?.19:.29)+h*(handheld?1.02+(i%3)*.16:1.3+(i%4)*.2);
     positions[i*3+2]=Math.sin(a)*(.13+h*.29)+h*h*wind.value*.33*windDirection.value.y+Math.sin(t*1.2+i)*h*.13;
-    sizes[i]=Math.sin(h*Math.PI)*(.38+(i%5)*.10)*(1-h*.36);
+    sizes[i]=Math.sin(h*Math.PI)*(.38+(i%5)*.10)*(1-h*.36)*(handheld?.60:1);
   }
   sg.attributes.position.needsUpdate=true;sg.attributes.strength.needsUpdate=true;
  }

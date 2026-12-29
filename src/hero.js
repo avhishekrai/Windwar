@@ -345,7 +345,7 @@ export async function loadHero(options={}) {
     const action = mixer.clipAction(clips[name]);
     if (action !== current) {
       const jumping=name.startsWith("jump_");
-      const fade = jumping ? .055 : current?.getClip().name.startsWith("jump_")?.085:["crawl", "tread", "submerged"].includes(name) ? .32 : .16;
+      const fade = jumping ? .055 : current?.getClip().name.startsWith("jump_")?.085:["crawl", "tread", "submerged"].includes(name) ? .32 : .105;
       const gaitNames=["walk","run","crouch_fwd_l"];
       const phase=current&&gaitNames.includes(current.getClip().name)&&gaitNames.includes(name)
         ?(current.time/current.getClip().duration)%1:null;

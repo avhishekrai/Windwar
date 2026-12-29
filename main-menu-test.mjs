@@ -27,11 +27,11 @@ const prior=restoreArchive(store,first);assert.equal(JSON.parse(store.getItem(ke
 const blocked=new Storage(seed);blocked.rejectWrites=true;assert.throws(()=>newGame(blocked));assert.deepEqual(snapshotProgress(blocked),before);
 assert.equal(blocked.getItem("quality"),"3");
 const empty=new Storage({quality:"2",other:"keep"});assert.equal(newGame(empty),null);assert.equal(empty.getItem("quality"),"2");assert(!hasProgress(empty));
-for(let stage=0;stage<=12;stage++){
- const rows=chapterRows(missions,stage);assert.equal(rows.length,12);
+for(let stage=0;stage<=missions.length;stage++){
+ const rows=chapterRows(missions,stage);assert.equal(rows.length,missions.length);
  assert.equal(rows.filter(r=>r.status==="completed").length,stage);
- assert.equal(rows.filter(r=>r.status==="current").length,stage===12?0:1);
- assert.equal(rows.filter(r=>r.status==="locked").length,Math.max(0,11-stage));
+ assert.equal(rows.filter(r=>r.status==="current").length,stage===missions.length?0:1);
+ assert.equal(rows.filter(r=>r.status==="locked").length,Math.max(0,missions.length-1-stage));
 }
 const world={sample:()=>({h:30.5,slope:.15}),blocked:()=>false};
 assert(validCheckpoint(cp));assert.deepEqual(readCheckpoint(store),cp);assert(openGround(world,cp));
@@ -41,3 +41,35 @@ for(const [state,boat,ui] of [[{grounded:false},{aboard:false},{}],[{grounded:tr
 const portable=exportProgress(store),other=new Storage({quality:"1",unrelated:"preserve"});assert.equal(importProgress(other,portable),4);assert.equal(other.getItem("quality"),"1");assert.equal(other.getItem("unrelated"),"preserve");assert.deepEqual(readCheckpoint(other),cp);
 assert.deepEqual(JSON.parse(other.getItem("windward.sites")),["Sunrise Ridge","Udhauli Courtyard"]);
 console.log("Verified recoverable New Game, unique backup slots, cancellation-safe quota failure, backup restoration, chapter states, grounded checkpoints, and portable saves without unrelated data loss.");
+
+const unarmed={...camp,bow:0,arrows:0};
+const emptyKit=new Storage({"windward.camp.1":JSON.stringify(unarmed)});
+const restoredKit=new Storage();
+importProgress(restoredKit,exportProgress(emptyKit));
+assert.deepEqual(JSON.parse(restoredKit.getItem("windward.camp.1")),unarmed);
+
+const replaceSource=new Storage(seed);
+const importDonor=new Storage({"windward.camp.1":JSON.stringify({...camp,wood:99}),[key]:JSON.stringify({...story,i:6}),[checkpointKey]:JSON.stringify({...cp,x:11})});
+const originalProgress=snapshotProgress(replaceSource);
+assert.equal(importProgress(replaceSource,exportProgress(importDonor)),3);
+assert.deepEqual(snapshotProgress(replaceSource),snapshotProgress(importDonor));
+assert.equal(replaceSource.getItem("quality"),"3");
+const importBackup=archives(replaceSource).find(a=>a.reason==="Before importing save");
+assert.deepEqual(importBackup.entries,originalProgress);
+assert.deepEqual(JSON.parse(replaceSource.getItem(checkpointKey)),{...cp,x:11});
+restoreArchive(replaceSource,importBackup.id);assert.deepEqual(snapshotProgress(replaceSource),originalProgress);
+// Corrupt optional values are rejected without any changes or unnecessary recovery slots.
+const invalidStore=new Storage(seed),bad=JSON.parse(exportProgress(importDonor));
+bad.saves["windward.camp.1"].friends="not an array";
+assert.throws(()=>importProgress(invalidStore,JSON.stringify(bad)),/Invalid inventory/);
+assert.deepEqual(snapshotProgress(invalidStore),originalProgress);
+assert.equal(archives(invalidStore).length,0);
+// A failure midway through replacement restores the exact prior bytes.
+class PartialStorage extends Storage{
+ setItem(k,v){if(this.fail&&k===key){this.fail=false;throw Error("one-time quota");}super.setItem(k,v);}
+}
+const partial=new PartialStorage(seed);partial.fail=true;
+assert.throws(()=>importProgress(partial,exportProgress(importDonor)),/quota/);
+assert.deepEqual(snapshotProgress(partial),originalProgress);
+assert.deepEqual(archives(partial).find(a=>a.reason==="Before importing save").entries,originalProgress);
+console.log("Verified imported save backup, atomic rollback, invalid optional inventory rejection, and exact checkpoint restore.");

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import {npcReplyNames,npcLine} from "./src/villagers.js";
 import {createNpcVoice,voiceEntry,voiceEnvelope,splitNpcNote} from "./src/npcVoice.js";
 const manifest=JSON.parse(fs.readFileSync("public/npc-voices.json","utf8"));
-assert.ok(manifest.length>=38);
+assert.ok(manifest.length>=46);
 let covered=new Set();
 function check(speaker,en){
  const record=voiceEntry(manifest,speaker,en);
@@ -27,9 +27,45 @@ for(const [speaker,en] of [
  ["Aama","Put your bowl by the fire. The others are ready."],
  ["Dhanraj","Give me the rope. I can still help carry the grain."]
 ]){check(speaker,en);for(const sep of ["\u2022","\u0007"]){assert.deepEqual(splitNpcNote(speaker+" "+sep+" "+en),{speaker,en});}}
+const newCast=["Lakpa","Sanu","Nawang","Rupa","Piku","Nima Junior","Tara Junior","Sonam"];
+const newLines=[
+ "I carry firewood before the evening rain.",
+ "The millet needs water, but the roots must not stay flooded.",
+ "We keep the water jars full for everyone.",
+ "The children play here where we can keep an eye on them.",
+ "Look! I found a pretty leaf.",
+ "I am helping to count the baskets.",
+ "I like to play beside my family.",
+ "I want to help carry the seeds when I grow up."
+];
+for(let i=0;i<newCast.length;i++){
+ const name=newCast[i],en=newLines[i];assert.ok(npcReplyNames.includes(name));
+ assert.equal(npcLine({name},{stage:0}),en);
+ const record=check(name,en);assert.equal(record.speaker,name);
+ assert.ok(Array.from(record.rms,Number).filter(v=>v>0).length>20,"Empty child/adult speech");
+}
 const sorted=[...manifest].sort((a,b)=>(a.at??a.start)-(b.at??b.start));
 for(let i=1;i<sorted.length;i++)assert.ok((sorted[i-1].at??sorted[i-1].start)+sorted[i-1].duration<=(sorted[i].at??sorted[i].start)+.015,"Recorded segments overlap");
 const bytes=fs.readFileSync("public/npc-voices.ogg");assert.equal(bytes.toString("ascii",0,4),"OggS");
+let cursor=0,lastPage=-1,lastGranule=0,serial=null,eos=0,padding=0;
+while(cursor<bytes.length){
+ assert.equal(bytes.toString("ascii",cursor,cursor+4),"OggS");
+ const pageFlags=bytes[cursor+5],granule=Number(bytes.readBigInt64LE(cursor+6));
+ const pageSerial=bytes.readUInt32LE(cursor+14),sequence=bytes.readUInt32LE(cursor+18),segments=bytes[cursor+26];
+ if(serial===null)serial=pageSerial;
+ assert.equal(pageSerial,serial,"Voice sprite must be one logical Opus stream");
+ assert.equal(sequence,lastPage+1,"Voice page sequence discontinuity");
+ lastPage=sequence;
+ let n=0;for(let i=0;i<segments;i++)n+=bytes[cursor+27+i];
+ const start=cursor+27+segments;
+ if(pageFlags&2){assert.equal(bytes.toString("ascii",start,start+8),"OpusHead");padding=bytes.readUInt16LE(start+10);}
+ if(granule>=0){assert.ok(granule>=lastGranule,"Opus granules must be monotonic");lastGranule=granule;}
+ if(pageFlags&4)eos++;
+ cursor=start+n;
+}
+assert.equal(cursor,bytes.length);assert.equal(eos,1);
+const decodedDuration=(lastGranule-padding)/48000;
+assert.ok(decodedDuration>=sorted.at(-1).at+sorted.at(-1).duration);
 const ui={},canvas={dataset:{}},shown=[],ended=[];
 ui.endNpcChat=name=>ended.push(name);
 let sources=[],context={
@@ -58,4 +94,20 @@ voice.update(.1,{x:20,y:0,z:0},false);assert.equal(voice.active,false);assert.eq
 voice.speak({speaker:"Aama",en,position:pos});await new Promise(r=>setImmediate(r));voice.update(.1,player,true);
 assert.equal(voice.active,false);assert.equal(sources[2].stopped,true);assert.equal(canvas.dataset.npcVoice,"idle");
 assert.ok(shown.some(x=>x[1]?.ne));
+for(let i=0;i<newCast.length;i++){
+ const speaker=newCast[i],entry=voiceEntry(manifest,speaker,newLines[i]);
+ context.currentTime=100+i*5;
+ voice.speak({speaker,en:newLines[i],position:pos});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(canvas.dataset.npcVoice,"playing");
+ assert.deepEqual(sources.at(-1).args,[0,entry.at,entry.duration]);
+ const peak=Array.from(entry.rms,Number).findIndex(v=>v>=7);
+ assert.ok(peak>=0);
+ context.currentTime+=(peak+.2)/20;
+ voice.update(.1,player,false);
+ assert.equal(ui.npcSpeech.speaker,speaker);
+ assert.ok(ui.npcSpeech.amount>0.5);
+ assert.equal(shown.at(-1)[1].ne,entry.ne);
+ voice.stop();
+}
 console.log("Verified "+manifest.length+" Nepali recorded variants, "+covered.size+" runtime-reachable segments, frame-timed speech envelopes, precise sprite boundaries, repeat suppression, speaker replacement, distance and cinematic cancellation.");

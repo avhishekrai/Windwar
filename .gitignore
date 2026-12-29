@@ -27,3 +27,15 @@ windward-save*.json
 /cow.glb
 /boer_goat__3d_model_free.glb
 /chickens.glb
+
+# Runtime models/textures are committed, original conversion inputs stay local.
+/Nims dai.fbx
+/nims dai Strut Walking.fbx
+/giving_up_is_not_in_the_blood_vocals.mp3
+/public/nims.wav
+/lagos_de_gokyo_solukhumbu_nepal.glb
+/mount_everest_and_mountains__tibet__nepal.glb
+
+# Previously used third-party city source is local-only; original procedural replacement needs neither file.
+/old-quarter.glb
+/optimize-city.mjs

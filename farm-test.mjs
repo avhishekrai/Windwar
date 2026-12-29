@@ -19,7 +19,7 @@ const world = {
   heightAt: height,
   landmarks: [],
   blocked(x, y, z, r, h) {
-    return this.landmarks.some(
+    return this.houseBlock?.(x,y,z,r,h)||this.landmarks.some(
       ([a, b, c, d, e]) =>
         y + h > b && y < b + e && (x - a) ** 2 + (z - c) ** 2 < (r + d) ** 2,
     );
@@ -54,7 +54,9 @@ assert(seen.every((a) => a.has("feed") && a.has("walk")));
 assert(farmyard.stations.every((a) => a.visits > 0));
 assert(farmyard.herd.every((a) => a.action === "rest"));
 
+assert(farmyard.herd.every(a=>a.sleeping && a.mesh.userData.settled>.95),"Herd settles for the night");
 run(350, 8, 0.18);
+assert(farmyard.herd.every(a=>!a.sleeping && !a.mesh.userData.settled),"Herd stands up at dawn");
 assert(farmyard.herd.every((a) => a.action !== "rest"));
 run(600, 12, 0.97);
 assert(
@@ -67,4 +69,5 @@ for (const a of farmyard.herd) {
   assert(Number.isFinite(a.mesh.boundingBox.max.y));
   assert(a.mesh.skeleton.bones.length >= 8);
 }
+assert(farmyard.herd.every(a=>!a.sleeping),"Taking shelter from rain is not sleep");
 console.log("Feed rounds, movement, morning release and rain shelter passed.");

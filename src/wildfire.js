@@ -176,18 +176,18 @@ export function createSpread(world) {
 export function wildfire(world) {
   const sim = createSpread(world);
   world.burningCells = sim.active;
-  let renderer,
-    time = 0;
+  const renderer = effects(world);
+  let time = 0;
   function update(dt, p) {
     time += dt;
     sim.update(dt, p);
-    if (sim.active.size && !renderer) renderer = effects(world.scene);
-    renderer?.(sim.active.values(), time, p);
+    renderer(sim.active.values(), time, p);
   }
   return { ignite: sim.ignite, update };
 }
 
-function effects(scene) {
+function effects(world) {
+  const {scene} = world;
   const root = new T.Group();
   root.name = "Wildfire";
   scene.add(root);
@@ -210,7 +210,16 @@ function effects(scene) {
     ages = buffer(smoke, "puffAge", 1, limit * 4);
   const uniforms = flames.material.uniforms;
   const glow = new T.PointLight(0xff822b, 0, 12, 1.85);
-  root.add(glow);
+  // Three specializes every lit shader for the number of visible lights.
+  scene.add(glow);
+  root.visible = false;
+  world.warmFire = () => {
+    root.visible = smoke.visible = flames.visible = sparks.visible = true;
+    sparks.frustumCulled = false;
+    sparks.geometry.setDrawRange(0, 0);
+    flames.geometry.instanceCount = smoke.geometry.instanceCount = 0;
+    return () => { root.visible = sparks.visible = false; };
+  };
   return (cells, t, player) => {
     let n = 0,
       m = 0,

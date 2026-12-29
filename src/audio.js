@@ -13,7 +13,7 @@ export function soundscape(slider) {
     noise,
     wildlife,
     step = 0,
-    call = 1,storyDuck=1;
+    call = 1,storyDuck=1,blocked=false;
   function layer(freq, pan = 0, dur = 0, volume = 0) {
     const src = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -37,8 +37,9 @@ export function soundscape(slider) {
     };
   }
   function start() {
+    if(blocked||document.hidden)return;
     if (ctx) {
-      if (ctx.state === "suspended") ctx.resume();
+      if (ctx.state === "suspended") ctx.resume().catch(()=>{});
       return;
     }
     ctx = new AudioContext();
@@ -91,12 +92,13 @@ export function soundscape(slider) {
     },
     animal(...args){wildlife?.animal(...args);},
     pause(value) {
-      if (ctx) value ? ctx.suspend() : ctx.resume();
+      blocked=!!value;
+      if (ctx) (blocked?ctx.suspend():ctx.resume()).catch(()=>{});
     },
     thunder() {
       if (ctx) layer(84, -0.36, 4, 1.35);
     },
-    update(p, state, day, storm, dt) {
+    update(p, state, day, storm, dt, alpine=false) {
       if (!ctx) return;
       wildlife?.listener(p,state.az);
       let t = ctx.currentTime,
@@ -112,7 +114,7 @@ export function soundscape(slider) {
           Math.max(0, p.y) * 0.00043,
       );
       leaves(
-        Math.max(0, wet) * 0.046 * (1 + Math.sin(t * 0.73) * 0.4),
+        (alpine?0:Math.max(0, wet)) * 0.046 * (1 + Math.sin(t * 0.73) * 0.4),
         Math.sin(t * 0.1),
       );
       surf((0.16 + 0.075 * Math.sin(t * 0.74)) * smooth(22, 0, Math.abs(p.y)));
@@ -124,16 +126,16 @@ export function soundscape(slider) {
         (0.14 / (1 + Math.abs(bank) * 0.11)) * smooth(30, 0, p.y),
         Math.tanh(bank * 0.05),
       );
-      rain(0.23 * smooth(0.54, 1, storm));
-      bugs((1 - day) * 0.034 * (1 + Math.sin(t * 16)));
+      rain(alpine?0:0.23 * smooth(0.54, 1, storm));
+      bugs(alpine?0:(1 - day) * 0.034 * (1 + Math.sin(t * 16)));
       call -= dt;
       step -= dt;
-      if (call < 0 && day > 0.55 && storm < 0.6) {
+      if (!alpine && call < 0 && day > 0.55 && storm < 0.6) {
         if(!wildlife?.bird())bird();
         call = 3 + Math.random() * 9;
       }
       if (state.moving && (state.grounded || state.swim) && step <= 0) {
-        let dirt = Math.abs(x - trail(z)) < 1.5;
+        let dirt = alpine||Math.abs(x - trail(z)) < 1.5;
         layer(
           state.swim ? 840 : p.y < 2 ? 525 : dirt ? 370 : 1510,
           0,

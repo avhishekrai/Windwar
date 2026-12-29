@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import {offlinePackage} from "./offline-pack.mjs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -18,7 +19,7 @@ const text = (f) => readFileSync("dist/" + f, "utf8");
 let html = text("index.html");
 const maps = JSON.parse(readFileSync("polyhaven.json", "utf8"));
 const embedded = {};
-assert.equal(Object.keys(maps).length, 12);
+assert.equal(Object.keys(maps).length, 24);
 for (const [name, record] of Object.entries(maps)) {
   const image = readFileSync("dist/polyhaven/" + name);
   assert.equal(createHash("md5").update(image).digest("hex"), record.md5, name);
@@ -32,12 +33,12 @@ html = html.replace(
     "</script>",
 );
 assert.ok(html.includes('id="polyhaven-data"'));
-console.log("Verified and embedded 12 Poly Haven texture maps");
+console.log("Verified and embedded 24 Poly Haven texture maps");
 const js = html.match(/<script[^>]+src="\/(.*?)"><\/script>/);
 const css = html.match(/<link[^>]+href="\/(.*?)">/);
 let source = text(js[1]);
 function modelURI(raw) {
-  const compressed = gzipSync(raw, {level:6});
+  const compressed = gzipSync(raw, {level:9});
   if (compressed.length < raw.length * (raw.length>1e6?.985:.95)) {
     assert.ok(gunzipSync(compressed).equals(raw));
     return "data:application/octet-stream;base64," + compressed.toString("base64");
@@ -50,13 +51,12 @@ for(const name of ["farm-cow.glb","farm-goat.glb","farm-chickens.glb"]){
  assert.ok(source.includes("/"+name));
  source=source.replaceAll("/"+name,()=>modelURI(bytes));
 }
-const streetName="old-quarter.glb";
-const streetPath=readdirSync("dist/assets").find(n=>n.startsWith("old-quarter-")&&n.endsWith(".glb"));
-assert.ok(streetPath);
-const street=readFileSync("dist/assets/"+streetPath);
-assert.ok(street.equals(readFileSync(streetName)));
-assert.ok(source.includes("/assets/"+streetPath));
-source=source.replaceAll("/assets/"+streetPath,()=>modelURI(street));
+// The Old Quarter now uses original procedural architecture; no external city GLB.
+for(const [path,type] of [["/nims.glb",null],["/nims.jpg","image/jpeg"],["/nims-quote.mp3","audio/mpeg"],...Array.from({length:14},(_,i)=>["/nims-story-"+i+".m4a","audio/mp4"])]){
+  assert.ok(source.includes(path));
+  const bytes=readFileSync("dist"+path);
+  source=source.replaceAll(path,()=>type?"data:"+type+";base64,"+bytes.toString("base64"):modelURI(bytes));
+}
 const bear = readFileSync("dist/bear.glb");
 assert.ok(bear.equals(readFileSync("public/bear.glb")));
 assert.ok(source.includes("/bear.glb"));
@@ -110,7 +110,7 @@ const mainCharacter=readFileSync("dist/main-character.bin");
 assert.ok(mainCharacter.equals(readFileSync("public/main-character.bin")));
 assert.ok(source.includes("/main-character.bin"));
 source=source.replaceAll("/main-character.bin",()=>modelURI(mainCharacter));
-for(const name of ["main-character-body.jpg","main-character-head.jpg","kirat-faces.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
+for(const name of ["main-character-body.jpg","main-character-head.jpg","kirat-faces.jpg","himalaya.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
 const wildlifeAudio=JSON.parse(readFileSync("wildlife-audio.json","utf8"));
 for(const {file,sha256} of wildlifeAudio){
  const asset=readFileSync("dist/wildlife-audio/"+file);
@@ -152,18 +152,11 @@ if(existsSync("public/npc-voices.ogg")&&existsSync("public/npc-voices.json")){
  source="const __windwardNPCData="+JSON.stringify(npcURLs)+";\n"+source;
  console.log("Verified and embedded NPC Nepali dialogue sprite and captions");
 }
-html = html
-  .replace(css[0], () => "<style>" + text(css[1]) + "</style>")
-  .replace(
-    js[0],
-    () =>
-      '<script type="module">' +
-      source.replaceAll("</script", "<\\/script") +
-      "</script>",
-  );
+html = html.replace(css[0], () => "<style>" + text(css[1]) + "</style>").replace(js[0], "");
 assert.ok(!html.includes('src="/assets/'));
-console.log(
-  "Verified " + Object.keys(binaries).length + " original character assets",
-);
-writeFileSync(file, html);
-console.log("Built " + file);
+const result = offlinePackage(html, source);
+const size = (result.length / 1048576).toFixed(2);
+if(result.length >= 100 * 1048576) throw Error("Export reached "+size+" MiB. The previous playable file was kept. Use a multi-file distribution before committing.");
+if(result.length > 95 * 1048576) console.warn("Standalone file above 95 MiB. Check remaining GitHub headroom.");
+writeFileSync(file, result);
+console.log("Built "+file+" ("+size+" MiB)");

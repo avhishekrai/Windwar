@@ -430,15 +430,16 @@ export function crossing(
         : [
             ...(bir
               ? [
-                  [15, -14],
-                  [20, -15],
+                  [21.5, -14.5],
+                  [15.4, -14.5],
+                  [15.4, -33],
                   [20, -39],
                 ]
               : aama
                 ? [
-                    [4, -21],
-                    [4, -32],
-                    [13, -38],
+                    [12, -20],
+                    [15.4, -20],
+                    [15.4, -33],
                     [20, -39],
                   ]
                 : [
@@ -451,13 +452,14 @@ export function crossing(
             [32, -81],
           ];
       a.wayHome = [...route].reverse().concat([a.pt]);
-      route.push([35, -82], [37.68, bir || maya ? -82.88 : -81.12]);
+      const bankLane=bir||maya?-.88:.88;
+      route.push([35, -82+bankLane], [37.68, -82+bankLane]);
       if (shift && near(v, 36, -82) < 5) route.length = 0;
       a.route = route;
       a.outbound = true;
     }
     if (!a.route) return;
-    const lane = bir || maya ? -0.5 : 0.5;
+    const lane = bir || maya ? -0.72 : 0.72;
     if (!a.route.length) {
       if (a.outbound && needed) {
         crew.add(a.name);
