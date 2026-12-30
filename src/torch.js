@@ -19,10 +19,10 @@ export function makeTorch(
   camera,
   ui,
   wood,
-  ownsTorch,
+  _ownsTorch,
   world,
   onRelease,
-  hasWood = () => false,
+  _hasWood = () => false,
 ) {
   const stick = new T.Group(),
     fire = new T.Group();
@@ -67,10 +67,6 @@ export function makeTorch(
       0.38 + i * 0.029,
       i > 2 ? char : cord,
     ).rotation.z = i % 2 ? 0.14 : -0.16;
-  const spare = stick.children[0].clone();
-  spare.name = "Belt firewood";
-  spare.visible = false;
-  scene.add(spare);
   const dropped = groundTorches(world, stick, hot);
   const flames = makeFlames(fire,"torch");
   fire.scale.setScalar(0.26);
@@ -223,7 +219,6 @@ export function makeTorch(
     t += dt;
     dropped.update(dt, hero.root.position);
     striker.visible = false;
-    spare.visible = false;
     if (state.swim) active = queued = false;
     const blocked =
       busy ||
@@ -249,28 +244,6 @@ export function makeTorch(
     if (stage === "draw" && age >= 0.74) enter("strike");
     if (stage === "strike" && age >= motion.duration) enter("carry");
     const first = ui.first || !hero.root.visible;
-    // Leave the spare in its loop through the throw and hand it off at the hip.
-    spare.visible = !first && hasWood() && stage !== "away";
-    if (spare.visible) {
-      spare.position
-        .set(-0.29 - 0.045 * liftSpare(), 1.075, -0.135)
-        .applyQuaternion(hero.root.quaternion)
-        .add(hero.root.position);
-      spare.quaternion.setFromUnitVectors(
-        up,
-        axis
-          .set(-0.16, 1, -0.32)
-          .normalize()
-          .applyQuaternion(hero.root.quaternion),
-      );
-    }
-    function liftSpare() {
-      return stage === "throw"
-        ? 1 - ease(age, 0.5, 0.99)
-        : stage === "draw"
-          ? ease(age, 0, 0.5)
-          : 1;
-    }
     if (stage === "throw") {
       toss(first);
       if (released) {
@@ -297,20 +270,14 @@ export function makeTorch(
     const touch = lighting
       ? ease(age, 1.05, 1.55) * (1 - ease(age, 2.19, 2.57))
       : 0;
-    stick.visible = stage !== "away" || (!first && (ownsTorch() || hasWood()));
+    // Wood and unlit torches are inventory items, not permanent belt props.
+    stick.visible = stage !== "away";
     fire.visible = heat > 0;
     hot.emissiveIntensity = 0;
     light.intensity = 0;
     if (!stick.visible) return;
-    // Keep the next raw shaft tucked at the belt. Bind the wick during the draw.
-    const bound =
-      stage === "away"
-        ? !ownsTorch()
-          ? 0
-          : 1
-        : drawing
-          ? ease(age, 0.25, 0.7)
-          : 1;
+    // Reveal and bind the wick only during the active draw animation.
+    const bound = drawing ? ease(age, 0.25, 0.7) : 1;
     for (let i = 1; i < stick.children.length; i++)
       stick.children[i].scale.setScalar(Math.max(0.001, bound));
     const sway =
@@ -338,12 +305,6 @@ export function makeTorch(
         stick.position
           .copy(target.applyQuaternion(camera.quaternion))
           .add(camera.position);
-      } else if (stage === "away") {
-        stick.position.copy(hip);
-        axis
-          .set(-0.16, 1, -0.32)
-          .normalize()
-          .applyQuaternion(hero.root.quaternion);
       } else {
         joints.forEach(({ src, saved }) => saved.copy(src.quaternion));
         posed = true;
@@ -430,7 +391,7 @@ export function makeTorch(
     // after the left hand has withdrawn. Keep a handheld flame's photometry local.
     const smolder=lighting?ease(age,1.88,2.15)*(1-ease(age,2.57,3.04)):0;
     light.intensity=2.65*pulse*heat+.13*smolder;
-    hot.emissiveIntensity=.84*pulse*heat+.40*smolder;
+    hot.emissiveIntensity=2.45*pulse*heat+.68*smolder;
     fire.scale.setScalar(Math.max(.001,.26*Math.sqrt(heat)));
     flames.update(t,heat>.002);
     if(heat>.002)flames.flames.material.uniforms.level.value*=ease(heat,0,.3);
@@ -464,6 +425,8 @@ export function makeTorch(
     stow() {
       active = queued = false;
       enter("away");
+      stick.visible = fire.visible = striker.visible = false;
+      hot.emissiveIntensity = light.intensity = 0;
     },
   };
 }

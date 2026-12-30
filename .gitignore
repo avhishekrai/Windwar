@@ -39,3 +39,6 @@ windward-save*.json
 # Previously used third-party city source is local-only; original procedural replacement needs neither file.
 /old-quarter.glb
 /optimize-city.mjs
+
+# Superseded synthetic guide dialogue retained locally, never in the release.
+/public/nims-story-*.m4a

@@ -14,12 +14,12 @@ export function navigationInfo(player,target,viewAz=0){
  distanceText:distance>=1000?(distance/1000).toFixed(distance>=10000?0:1)+" km":Math.round(distance)+" m"};
 }
 export const missionDestination={
- bag:"Harka Baje's satchel",aama:"Aama · hillside kitchen",build:"Clear building ground",fire:"Your shelter",
- dry:"Your campfire",meal:"Aama · meal delivery",thread:"Blue Thread Fork",hut:"Harka's abandoned hut",
+ bag:"Alder Lake · Baje's satchel",aama:"Aama · hillside kitchen",build:"Aama’s front door",fire:"Aama’s chulo",
+ dry:"Aama’s chulo",meal:"Aama · meal delivery",thread:"Blue Thread Fork",hut:"Harka's abandoned hut",
  tracks:"Forest tracks",prints:"Footprints beyond the trees",maya:"Maya · lakeside landing",repair:"Rowboat at Maya's landing",
  row:"Far shore inlet",landing:"Far shore kitchen",cave:"Whiteveil Falls · grotto",listen:"Waterfall opening",
  rai:"Sumi Rai · hillside kitchen",limbu:"Nima · millet terraces",yakkha:"Mira · maize house",sunuwar:"Arun · crossing",
  ledger:"Contractor's ledger",water:"Alder Spring",plant:"Eroded riverbank",rescue:"Pema · stranded family",
- grain:"Village seed baskets",choice:"Dhanraj · damaged bank",camp:"Your campfire",harka:"Harka Baje · high shelter",
+ grain:"Village seed baskets",choice:"Dhanraj · damaged bank",camp:"Aama’s chulo",harka:"Harka Baje · high shelter",
  escort:"Aama's hillside kitchen",rebuild:"Communal hearth",harvest:"Aama · Udhauli courtyard",dance:"Udhauli gathering",expeditionLetter:"Baje’s expedition journal",expeditionDepart:"Gokyo departure trail",returnClue:"Baje • communal hearth"
 };

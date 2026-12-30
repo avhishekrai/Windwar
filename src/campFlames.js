@@ -52,7 +52,7 @@ const fragment = `
  col=mix(col,yellow,hot*(.73+.27*turbulence));
  col*=.75+.36*turbulence+.19*thread;
  col+=vec3(.82,.63,.34)*smoothstep(.6,.96,hot)*smoothstep(.23,.84,thread);
- gl_FragColor=vec4(col*brightness,alpha);
+ gl_FragColor=vec4(col*brightness*(1.+.32*hot*hot),alpha);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
@@ -80,7 +80,7 @@ export function makeFlames(root,profile="camp"){
  sg.boundingSphere=new T.Sphere(new T.Vector3(0,1.1,0),3);
  const sm=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,toneMapped:true,
  uniforms:{sparkScale:{value:handheld?.55:1}},vertexShader:`uniform float sparkScale;attribute float strength;varying float heat;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;heat=strength;gl_PointSize=clamp(sparkScale*(8.+8.*strength)/max(-mv.z,.4),.75,4.*sparkScale);}`,
- fragmentShader:`varying float heat;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.08,1.,r))*heat;gl_FragColor=vec4(2.5,.58,.045,a);
+ fragmentShader:`varying float heat;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.08,1.,r))*heat;gl_FragColor=vec4(3.8,.78,.055,a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});

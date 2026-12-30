@@ -21,7 +21,7 @@ export const landmarks = [
   ["Communal water stand",6,-14.5,3],
   ["Maya's water stand",-9,-99,3],
   ["Far shore water stand",-213,-227,3],
-  ["Deadwood chopping station",9.5,-7.5,3],
+  ["Timber tree",9.5,-7.5,3],
   ["Kirati Than and Ban Jhakri Memorial", -1.3, -38, 10],
   ["The Broken Crossing", 49, -82, 17],
   ["Harka’s Abandoned Hut", -51, -49, 9],

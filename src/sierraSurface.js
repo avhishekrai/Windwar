@@ -41,12 +41,12 @@ float sierraDisplacement(vec2 p,float column) {
 }
 `;
 export const sierraSlopeGLSL=`
-vec2 sierraNormalSlope(vec2 p,vec2 flow,float column,float eyeDistance){
+vec2 sierraNormalSlope(vec2 p,vec2 advection,float phase,float phaseB,float blend,float column,float eyeDistance){
   vec2 macro=texture2D(sierraSlope,p/26.4).rg-.5;
-  vec2 bent=p+.16*macro+.015*flow;
-  vec2 micro=texture2D(sierraSlope,bent/5.82).ba-.5;
+  vec2 bent=p+.16*macro;
+  vec2 micro=mix(texture2D(sierraSlope,(bent-advection*phase)/5.82).ba,texture2D(sierraSlope,(bent-advection*phaseB)/5.82).ba,blend)-.5;
   vec2 fine=vec2(0.);
-  if(eyeDistance<45.) fine=texture2D(sierraSlope,mat2(.891,.454,-.454,.891)*(bent+.061*micro)/1.14).ba-.5;
+  if(eyeDistance<45.) fine=mix(texture2D(sierraSlope,mat2(.891,.454,-.454,.891)*(bent+.061*micro-advection*phase)/1.14).ba,texture2D(sierraSlope,mat2(.891,.454,-.454,.891)*(bent+.061*micro-advection*phaseB)/1.14).ba,blend)-.5;
   return sierraForce*sierraShore(column)*(.88*macro+.74*micro+.24*fine+.72*vSierraCross);
 }
 `;

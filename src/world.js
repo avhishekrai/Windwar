@@ -5,7 +5,7 @@ import {cityLot} from "./district.js";
 import TerrainWorker from "./terrain.worker.js?worker&inline";
 import * as T from "three";
 import { tile, height } from "./land.js";
-import { grove, meadow, remove } from "./flora.js";
+import { grove, meadow, meadowWork, remove } from "./flora.js";
 import { groundMaterial } from "./material.js";
 import { obstacleCache } from "./performance.js";
 export class World {
@@ -40,7 +40,7 @@ export class World {
         let item = this.queue.shift();
         w.id = item.id;
         this.busy.add(w.id);
-        w.postMessage(item);
+        w.postMessage({...item,q:this.q});
       }
   }
   update(x, z) {
@@ -99,6 +99,7 @@ export class World {
       g.setIndex(new T.BufferAttribute(indices, 1));
       let group = new T.Group(),
         mesh = new T.Mesh(g, l > 1 ? this.far : this.mat);
+      group.matrixAutoUpdate=false;group.updateMatrix();mesh.matrixAutoUpdate=false;mesh.updateMatrix();
       mesh.receiveShadow = l === 0;
       mesh.castShadow = l === 0 && this.q > 1;
       group.add(mesh);
@@ -114,24 +115,30 @@ export class World {
     ) {
       this.treeX = x;
       this.treeZ = z;
-      for (let c of this.map.values()) c.refresh?.(x, z);
+      this.treeRefresh=[...this.map.values()].filter(c=>c.refresh);
     }
+    // Change nearby tree LODs separately rather than rebuilding every near tile in one frame.
+    if(this.treeRefresh?.length){const c=this.treeRefresh.shift();if(c.group.parent)c.refresh(x,z);}
     this.obstacles = this.obstacleCache(this.map, cx, cz);
-    if (
-      (!this.grass && this.map.size >= 12) ||
-      Math.hypot(x - this.gx, z - this.gz) > 8
-    ) {
-      if (this.grass) remove(this.grass);
-      this.gx = Math.round(x / 6) * 6;
-      this.gz = Math.round(z / 6) * 6;
-      this.grass = meadow(
-        this.scene,
-        this.gx,
-        this.gz,
-        (a, b) => this.sample(a, b),
-        this.q,
-        (a,b,pad=.42)=>inTrekRegion(a,b)||cityLot(a,b)||shrineClear(a,b)||harvestClear(a,b)||houseVegetationClear(this.household?.doors,a,b,pad)||pavilionVegetationClear(a,b,pad)||this.woodWaterClear?.(a,b)||this.campClear?.(a,b,pad),
-      );
+    const moveGrass=Math.hypot(x-this.gx,z-this.gz)>8;
+    const forced=this.gx===Infinity;
+    if((!this.grass&&this.map.size>=12)||forced||(!this.grassWork&&moveGrass)){
+      const gx=Math.round(x/6)*6,gz=Math.round(z/6)*6;
+      const args=[this.scene,gx,gz,(a,b)=>this.sample(a,b),this.q,
+        (a,b,pad=.42)=>inTrekRegion(a,b)||cityLot(a,b)||shrineClear(a,b)||harvestClear(a,b)||houseVegetationClear(this.household?.doors,a,b,pad)||pavilionVegetationClear(a,b,pad)||this.woodWaterClear?.(a,b)||this.campClear?.(a,b,pad)];
+      if(forced||!this.grass||Math.hypot(x-this.gx,z-this.gz)>36){
+        this.grassWork=null;
+        if(this.grass)remove(this.grass);
+        this.grass=meadow(...args);this.gx=gx;this.gz=gz;
+      }else this.grassWork={work:meadowWork(...args),gx,gz};
+    }
+    if(this.grassWork){
+      const p=this.grassWork,start=performance.now();
+      // Keep the existing meadow visible until its replacement is complete.
+      do{
+        const next=p.work.next();
+        if(next.done){remove(this.grass);this.grass=next.value;this.gx=p.gx;this.gz=p.gz;this.grassWork=null;break;}
+      }while(performance.now()-start<2);
     }
   }
   heightAt(x, z) { return this.sample(x, z, true); }

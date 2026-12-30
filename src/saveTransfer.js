@@ -22,7 +22,7 @@ export function importProgress(storage,text){
   if(!validEconomy(camp))throw Error("Invalid trade records");
   const count=k=>camp[k]==null||Number.isSafeInteger(camp[k])&&camp[k]>=0&&camp[k]<=1000000;
   const fields=camp.cropPlots;const timestamps=camp.woodCutAt;
-  if(!count("water")||camp.water>8||!count("seeds")||!count("millet")||camp.dokoCarrying!=null&&typeof camp.dokoCarrying!=="boolean"||
+  if(!count("water")||camp.water>8||!count("seeds")||!count("millet")||camp.dokoCarrying!=null&&typeof camp.dokoCarrying!=="boolean"||["axe","pickaxe"].some(k=>camp[k]!=null&&typeof camp[k]!=="boolean")||
    fields!=null&&!validCropPlots(fields)||
    timestamps!=null&&(!validObject(timestamps)||Object.keys(timestamps).length>64||Object.entries(timestamps).some(([k,v])=>k.length>64||!Number.isFinite(v)||v<0)))throw Error("Invalid village farming supplies");
  }

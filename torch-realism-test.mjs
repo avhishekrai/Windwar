@@ -22,7 +22,10 @@ const frame=(busy=false)=>{
   const a=up.clone().applyQuaternion(stick.quaternion),wick=stick.position.clone().addScaledVector(a,.515);
   return {status:torch.status,burning:fire.visible,light:light.intensity,p:stick.position.clone(),flamePos:fire.position.clone(),wick,err:stick.position.distanceTo(palm),actualErr:stick.position.distanceTo(hero.visual.palm("r")),clearance:left.distanceTo(wick),scale:fire.scale.x};
 };
-torch.toggle();const all=Array.from({length:400},()=>frame());
+frame();assert(!stick.visible&&!fire.visible&&!scene.getObjectByName("Belt firewood"),"Owned torch and spare wood remain hidden at idle");
+ui.first=true;frame();assert(!stick.visible,"No idle stick in first person");ui.first=false;
+torch.toggle();frame();assert(stick.visible,"Torch appears as soon as the draw begins");
+const all=Array.from({length:400},()=>frame());
 const lit=all.filter(f=>f.burning);
 assert(lit.length>150,'flame must ignite and remain burning');
 assert(all.some(f=>!f.burning&&f.light>.035),'glowing smolder precedes the flame');
@@ -33,11 +36,11 @@ assert(lit.filter(f=>f.light>.7).every(f=>f.clearance>.2),'full ignition never o
 const maxStep=Math.max(...all.slice(1).map((f,i)=>f.burning?f.p.distanceTo(all[i].p):0));
 assert(maxStep<.06,'lighting/carry transition jumps');
 assert(all.at(-1).status==="Torch lit");
-frame(true);assert(!fire.visible&&light.intensity===0,'blocked animation hides light immediately');
-torch.stow();frame();assert(!fire.visible&&light.intensity===0,'stowing extinguishes torch');
+frame(true);assert(!stick.visible&&!fire.visible&&light.intensity===0,'blocked animation hides torch and light immediately');
+torch.stow();assert(!stick.visible&&!fire.visible&&light.intensity===0,'stowing hides and extinguishes torch immediately');frame();assert(!stick.visible);
 torch.toggle();Array.from({length:310},()=>frame());assert(fire.visible);
 torch.toggle(true);Array.from({length:140},()=>frame());
 assert.equal(released,1,'snuff and throw releases once');
-assert(!fire.visible&&light.intensity===0);
+assert(!stick.visible&&!fire.visible&&light.intensity===0);
 assert(world.droppedTorches.some(t=>t.live&&t.cold),'only the cold torch was released');
 console.log('Verified smolder and delayed ignition, native hand/torch tracking, compact flame, localized non-clipping light, blocked and snuffed torch cleanup.',{maxStep,maxVisibleHandError:Math.max(...lit.map(f=>f.actualErr))});

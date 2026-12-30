@@ -2,12 +2,13 @@ import {mountainAtlas} from "./textures.js";
 import {snowfallDepth,snowLayerGLSL} from "./snowAccumulation.js";
 import {burnMap,burnOrigin,burnShader} from "./burnMap.js";
 import { applyScans } from "./terrainTextures.js";
+import {proceduralTexture} from "./proceduralTextures.js";
 import {sierraUniforms,causticGLSL,causticEconomyGLSL} from "./sierraSurface.js";
 import * as T from "three";
 import { hash, mix, smooth } from "./land.js";
-import {wind,rainStrength,windDirection} from "./weatherUniforms.js";
+import {wind,rainStrength,windDirection,surfaceWetness} from "./weatherUniforms.js";
 export {wind,rainStrength};
-export const clock = {value:0},player={value:new T.Vector3()},wetness={value:0};
+export const clock = {value:0},player={value:new T.Vector3()},wetness=surfaceWetness;
 export function grain(normal = false) {
   const n = 256,
     a = new Float32Array(n * n),
@@ -64,10 +65,10 @@ export function patch(mat, key, edit) {
   return mat;
 }
 export function groundMaterial(far = false,q=1) {
-  const maps = grain();
+  const maps = proceduralTexture("terrain");
   return patch(
     new T.MeshStandardMaterial({ roughness: 0.92, side: T.DoubleSide }),
-    far ? "distant" : "land",
+    (far ? "distant" : "land")+"-procedural-"+q,
     (s) => {
       Object.assign(s.uniforms,{burnMap,burnOrigin,snowfallDepth});
       s.uniforms.grit = { value: maps };
@@ -165,7 +166,7 @@ export function sway(mat, grass = false, wood = false, depth = false) {
   const key=(depth?"depth-":"")+(grass?"meadow":wood?"branch":"canopy");
   if(!depth&&!grass){
     mat.userData.windDepth=sway(new T.MeshDepthMaterial({
-      depthPacking:T.RGBADepthPacking,map:mat.alphaTest?mat.map:null,alphaTest:mat.alphaTest,side:mat.side
+      depthPacking:T.RGBADepthPacking,map:mat.alphaTest?mat.map:null,alphaMap:mat.alphaTest?mat.alphaMap:null,alphaTest:mat.alphaTest,side:mat.side
     }),false,wood,true);
   }
   return patch(mat,key,(s)=>{

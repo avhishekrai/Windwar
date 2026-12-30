@@ -1,9 +1,9 @@
 import * as T from "three";
-export function updateSoak(wet, rain, depth, swim, dt, covered=false) {
- const exposure=covered?0:rain;
+export function updateSoak(wet, rain, depth, swim, dt, covered=false, spray=0) {
+ const exposure=covered?0:Math.max(rain,spray);
  const full=(swim||depth>1.28)?1:exposure;
  const target=full>0? Math.min(1,full*1.55):0;
- const body=T.MathUtils.damp(wet.body,target,target>wet.body?(swim?2.6:.48):.045,dt);
+ const body=T.MathUtils.damp(wet.body,target,target>wet.body?(swim?2.6:.48+spray*1.15):.045,dt);
  const bottomTarget=Math.max(body,Math.min(1,depth/.65));
  const bottom=T.MathUtils.damp(wet.bottom,bottomTarget,bottomTarget>wet.bottom?3.8:.055,dt);
  return {body,bottom};

@@ -9,6 +9,7 @@ import { modelBuffer } from "./modelBuffer.js";
 import { bodyBlocks } from "./peopleCollision.js";
 import { trekPath } from "./gokyoRoute.js";
 
+import {garment} from "./garment.js";
 import { guideRoute, guidePoint } from "./guideRoute.js";
 import { guideClimb } from "./guideClimb.js";
 const [cx, cz] = trekPath.at(-1);
@@ -43,14 +44,14 @@ export function expeditionGuide(world) {
   let custom, customFrames;
   async function featuresFor(file){
     const ctx=new AudioContext();
-    try{const buf=await ctx.decodeAudioData(await file.arrayBuffer());return analyzeSpeech(buf.getChannelData(0),buf.sampleRate)}finally{await ctx.close()}
+    try{const buf=await ctx.decodeAudioData(await file.arrayBuffer());return {frames:analyzeSpeech(buf.getChannelData(0),buf.sampleRate),duration:buf.duration}}finally{await ctx.close()}
   }
   document.getElementById('guide-trail-audio').onchange=async(e)=>{
     let count=0;const label=document.getElementById('guide-trail-label');
     for(const file of e.target.files){const match=/^nims-story-(\d+)\./i.exec(file.name);if(!match||+match[1]>13)continue;
-      try{const frames=await featuresFor(file);if(trail.replace(+match[1],URL.createObjectURL(file),frames))count++}catch(err){console.warn('Could not decode supplied dialogue',file.name,err)}
+      try{const {frames,duration}=await featuresFor(file);if(trail.replace(+match[1],URL.createObjectURL(file),frames,duration))count++}catch(err){console.warn('Could not decode supplied dialogue',file.name,err)}
     }
-    label.textContent=count?count+' trail recordings selected for this session. Other lines remain synthetic.':'No valid files. Name recordings nims-story-0 through nims-story-13.';
+    label.textContent=count?count+' trail recordings selected for this session. Unrecorded lines stay caption-only.':'No valid files. Name recordings nims-story-0 through nims-story-13.';
   };
   document.getElementById("guide-audio").onchange = (e) => {
     const file = e.target.files[0];
@@ -59,7 +60,7 @@ export function expeditionGuide(world) {
       test = new Audio(url);
     const label = document.getElementById("guide-audio-label");
     test.onloadedmetadata = async () => {
-      try{customFrames=await featuresFor(file)}catch{URL.revokeObjectURL(url);label.textContent='Could not decode audio for lip sync.';return}
+      try{customFrames=(await featuresFor(file)).frames}catch{URL.revokeObjectURL(url);label.textContent='Could not decode audio for lip sync.';return}
       if (custom) URL.revokeObjectURL(custom);
       custom = url;
       voice.src = url;
@@ -84,7 +85,7 @@ export function expeditionGuide(world) {
       p.set(q.x, height(q.x, q.z), q.z);
     }
   }
-  let mixer,
+  let parka, mixer,
     idle,
     stride,
     head,
@@ -118,6 +119,7 @@ export function expeditionGuide(world) {
     actor.add(scene);
     rig = guideClimb(world, actor, scene);
     acting=guidePerformance(actor,scene);
+    parka=garment(scene.getObjectByProperty("isSkinnedMesh",true),actor,"parka");
     coat = snowCoat(
       world.scene,
       actor,
@@ -290,6 +292,7 @@ export function expeditionGuide(world) {
     spine.rotation.x += 0.015 * Math.sin(time * 2.5);
     actor.userData.onIce = !!step?.climbing;
     if (step?.climbing) rig.animate(step);
+    parka(dt,{gust:world.gust});
     coat.update(dt, world.snowRate || 0, !world.haul && !slide && !speaking && !trail.active);
     if (coat.brushing) rig.axe.visible = false;
     near = enabled && !attached && d < 4.3 && Math.abs(player.y - p.y) < 2;
@@ -313,7 +316,7 @@ export function expeditionGuide(world) {
           : "Pulling you back up";
     if (slide) message = slide.message;
     if (enabled && message) {
-      caption.firstElementChild.textContent=speaking?'NIMS DAI · SUPPLIED RECORDING':anecdote?(performanceState.recorded?'NIMS DAI · SUPPLIED DIALOGUE':'NIMS DAI · DRAMATIZED DIALOGUE'):'NIMS DAI · HIMALAYAN LEGEND';
+      caption.firstElementChild.textContent=speaking?'NIMS DAI · SUPPLIED RECORDING':anecdote?(performanceState.recorded?'NIMS DAI · SUPPLIED DIALOGUE':'NIMS DAI · CAPTION ONLY'):'NIMS DAI · HIMALAYAN LEGEND';
       caption.hidden = false;
       caption.lastElementChild.textContent = message;
     }

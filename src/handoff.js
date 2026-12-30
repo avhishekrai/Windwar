@@ -25,7 +25,15 @@ function parcel(key) {
     part(new T.CylinderGeometry(r, r, h, 14), c, ...p);
   const orb = (c, ...p) => part(new T.SphereGeometry(1, 12, 9), c, ...p);
   const twine = 0xd6b372;
-  if (key === "money") {
+  if (key === "porridge") {
+    part(new T.CylinderGeometry(.115,.073,.105,32),0x99542c,0,.048,0,.41);
+    part(new T.TorusGeometry(.113,.006,8,32),0xe6b36f,0,.1,0,.55).rotation.x=Math.PI/2;
+    tube(.106,.009,0xdba456,0,.091);
+    for(let i=0;i<32;i++){
+      const r=.092*Math.sqrt(i/32);
+      orb(i%3?0xf5cb83:0x905f30,r*Math.sin(i*2.4),.096,r*Math.cos(i*2.4)).scale.set(.006,.003,.005);
+    }
+  } else if (key === "money") {
     orb(0x814629).scale.set(0.053, 0.056, 0.042);
     tube(0.031, 0.03, 0x633721, 0, 0.054);
     tube(0.034, 0.009, twine, 0, 0.046);

@@ -22,10 +22,11 @@ uniform sampler2D grassColor,grassNormal,grassArm,pathColor,pathNormal,pathArm,r
         "vec3 albedo=mix(turf,rock,stone);",
         `
 float scanWeight=1.-smoothstep(55.,133.,distance(cameraPosition,loc));
-vec2 surfaceUV=loc.xz+.32*vec2(macro.r,texture2D(grit,loc.zx*.04).r);
+vec2 surfaceUV=loc.xz+.54*vec2(macro.r,texture2D(grit,loc.zx*.04).r)+.14*(grain.ba-.5);
 vec2 grassUV=surfaceUV*mat2(.84,.54,-.54,.84)/2.7;
 vec2 pathUV=surfaceUV/1.8;
 vec3 scanned=mix(texture2D(grassColor,grassUV).rgb,texture2D(pathColor,pathUV).rgb,dirt);
+scanned*=clamp(1.+(macro.r-.46)*.9+(micro.g-.45)*.18,.80,1.18);
 vec2 packedAR=mix(texture2D(grassArm,grassUV).rg,texture2D(pathArm,pathUV).rg,dirt);
 vec2 grassXY=mat2(.84,.54,-.54,.84)*(texture2D(grassNormal,grassUV).rg*2.-1.);
 vec2 detailXY=mix(grassXY,texture2D(pathNormal,pathUV).rg*2.-1.,dirt);
@@ -34,6 +35,7 @@ turf=mix(turf,scanned*mix(.67,1.,packedAR.r)*mix(vec3(1.15,1.11,.83),vec3(1.08,.
 vec3 blendAxis=pow(abs(axis),vec3(4.));blendAxis/=max(.001,dot(blendAxis,vec3(1.)));
 vec3 rockUV=loc*.32;
 vec3 graniteScan=texture2D(rockColor,rockUV.yz).rgb*blendAxis.x+texture2D(rockColor,rockUV.xz).rgb*blendAxis.y+texture2D(rockColor,rockUV.xy).rgb*blendAxis.z;
+graniteScan*=clamp(1.+(grain.r-.47)*.55+(micro.g-.46)*.21,.82,1.18);
 rock=mix(rock,graniteScan,.79*scanWeight);
 vec3 albedo=mix(turf,rock,stone);
 `,

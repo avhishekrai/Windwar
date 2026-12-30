@@ -107,7 +107,7 @@ export function makeFaceAnimator(mesh){
   for(const [name,target] of Object.entries(targets))weights[idx[name]]=T.MathUtils.damp(weights[idx[name]]||0,clamp(target),name==="pain"?16:5.2,dt);
   if(idx.speech!==undefined)weights[idx.speech]=T.MathUtils.damp(weights[idx.speech]||0,clamp(state.speech||0),state.speech?21:18,dt);
   const closure=.31*weights[idx.focus]+.13*weights[idx.effort]+.72*weights[idx.pain]+.15*weights[idx.relief]+.43*weights[idx.cold];
-  weights[idx.blink]=Math.max(0,Math.min(Math.max(blink,state.sleep||0),1-closure));
+  weights[idx.blink]=Math.max(0,Math.min(Math.max(blink,state.sleep||0,state.wipeBlink||0),1-closure));
   expression=hit>.20||injured>.65?"pain":threatened?"alert":aiming?"focused":relief?"relieved":fatigue>.49?"tired":cold>.40?"cold":exhaustion>.45?"exerted":"calm";
   return expression;
  }

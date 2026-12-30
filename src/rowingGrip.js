@@ -10,6 +10,42 @@ export function palmInHand(side,out=new V()){
   const s=side==="l"?1:-1;
   return out.set(s*.106,s*.051,0);
 }
+// Aim the forearm at the wooden shaft, then roll the fist around it.
+// The elbow has one free swivel. Use it to reduce lateral wrist deviation.
+export function solveToolGrip(b,side,target,shaft,root){
+ const sign=side==="l"?1:-1,upper=b["upperarm_"+side],fore=b["lowerarm_"+side],hand=b["hand_"+side];
+ const shoulder=position(upper),axis=target.clone().sub(shoulder),length=axis.length();
+ axis.normalize();
+ const l1=fore.position.length(),l2=hand.position.length(),reach=.091,depth=.031;
+ const lower=Math.hypot(l2+reach,depth),d=T.MathUtils.clamp(length,Math.abs(lower-l1)+.001,l1+lower-.001);
+ const along=(l1*l1-lower*lower+d*d)/(2*d),radius=Math.sqrt(Math.max(0,l1*l1-along*along));
+ const center=shoulder.clone().addScaledVector(axis,along);
+ const normal=shaft.clone().normalize();
+ const pole=new V(sign*.94,-.64,-.67).applyQuaternion(orientation(root)).projectOnPlane(axis).normalize();
+ const cross=normal.clone().projectOnPlane(axis);
+ const lean=target.clone().sub(center).dot(normal);
+ // Minimize the shaft-parallel displacement between elbow and wrist while
+ // keeping each elbow on its natural side of the body.
+ for(let i=0;i<5;i++){
+  const off=lean-radius*pole.dot(cross);
+  pole.addScaledVector(cross,off*1.75).normalize();
+ }
+ const joint=center.addScaledVector(pole,radius);
+ const grip=shoulder.clone().addScaledVector(axis,d);
+ const toward=grip.clone().sub(joint).normalize();
+ const tilt=normal.dot(toward);
+ normal.addScaledVector(toward,-tilt*.68).normalize();
+ const finger=toward.clone().projectOnPlane(normal).normalize().applyAxisAngle(normal,-Math.atan2(depth,l2+reach));
+ const curl=normal.clone().cross(finger).normalize();
+ const rot=new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(finger.multiplyScalar(sign),curl.multiplyScalar(sign),normal));
+ const offset=new V(sign*reach,sign*depth,0);
+ const wrist=grip.clone().sub(offset.clone().applyQuaternion(rot));
+ aim(upper,fore,joint);
+ aim(fore,hand,wrist);
+ hand.quaternion.copy(orientation(hand.parent).invert().multiply(rot));
+ hand.updateWorldMatrix(true,false);
+ return hand.localToWorld(offset);
+}
 function handOrientation(side,target,shoulder,shaft,root){
   const s=side==="l"?1:-1;
   const z=shaft.clone().normalize();

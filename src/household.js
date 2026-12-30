@@ -1,6 +1,7 @@
 import {makeQuilt} from "./bedtime.js";
 import { bedroomDuty } from "./night.js";
 import * as T from "three";
+import {metalMaterial} from "./pbrMaterials.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { houseMaterial, houseGeometry, surfaceUV } from "./houseMaterials.js";
 import { makeFlames } from "./campFlames.js";
@@ -48,7 +49,7 @@ function coalBed(parent) {
   }
   const bed = new T.Mesh(
     new T.SphereGeometry(1, 24, 12),
-    new T.MeshBasicMaterial({ map: emberMap, color: 0xffffff }),
+    new T.MeshStandardMaterial({map:emberMap,color:0x5b3a25,emissive:0xffd2a0,emissiveMap:emberMap,emissiveIntensity:3.8,roughness:1}),
   );
   bed.name = "Glowing charcoal";
   bed.scale.set(0.65, 0.116, 0.54);
@@ -384,12 +385,7 @@ function furniture() {
   const solid = new T.Mesh(houseGeometry(parts), houseMaterial());
   const utensils = new T.Mesh(
     mergeGeometries(metal),
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.34,
-      metalness: 0.56,
-      side: T.DoubleSide,
-    }),
+    metalMaterial(0xffffff,{vertexColors:true,roughness:1,metalness:.88,side:T.DoubleSide}),
   );
   solid.name = "Pirka, woven mat, bed and chulo";
   utensils.name = "Gagri, brass bowls and cookware";
@@ -542,7 +538,7 @@ export function household(world, doors) {
     if (!d) return;
     const bed = d.beds.find((b) => b.name === a.name);
     const night =
-      a.brain?.goal!=="flee"&&(hour >= 19.6 + (a.index % 4) * 0.08 || hour < 5.52 + (a.index % 4) * 0.08);
+      a.brain?.goal!=="flee"&&(hour >= (a.job==="shrine"?18.0:19.6) + (a.index % 4) * 0.08 || hour < 5.52 + (a.index % 4) * 0.08);
     if (night && a.indoor) {
       a.bedRoute = { index: Math.min(a.indoor.stage, 2) };
       a.indoor = null;

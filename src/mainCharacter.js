@@ -111,7 +111,7 @@ export function createMainVisual(buffer,driver,parent,{appearance="original"}={}
   const required=Object.keys(skeletonMap);
   if(maps.length!==required.length)throw Error("Missing target skeleton mapping: "+required.filter(n=>!lookup[n]).join(","));
   const hands=refined?makeFingerPose(lookup):originalFingerPose(bones);
-  let row=false,jumpPhase="",jumpProgress=0;const grip={l:0,r:0};
+  let haft=false,row=false,jumpPhase="",jumpProgress=0;const grip={l:0,r:0};
   const scratchPos=new V(),scratchQ=new Q(),parentQ=new Q(),inverse=new M();
   function sync(){
     // All mapped bones are in parent-first order. No allocations in the
@@ -129,15 +129,23 @@ export function createMainVisual(buffer,driver,parent,{appearance="original"}={}
       target.updateWorldMatrix(false,false);
     }
     hands.apply(grip,row);
+    if(haft)for(const f of hands.fingers){
+      const thumb=f.bone.name.includes("Thumb"),j=f.j??(f.digit-1),sign=f.side==="l"?1:-1;
+      const amount=grip[f.side];
+      const bend=thumb?[.58,.73,.4][j]:[.64,1.08,.78][j];
+      f.bone.quaternion.copy(f.rest);
+      if(thumb&&j===0)f.bone.rotateZ(-sign*.68*amount);
+      f.bone.rotateX(amount*bend);
+    }
     applyImportedJumpFingers(lookup,jumpPhase,jumpProgress,grip,row);
     root.updateMatrixWorld(true);
   }
   function setRowGrip(v){row=!!v;}
   function setJumpFinger(phase,progress){jumpPhase=phase;jumpProgress=progress;}
   function setGrip(side,amount){grip[side]=T.MathUtils.clamp(amount,0,1);}
-  const palm=(side,out=new V())=>lookup[side==="l"?"LeftHand":"RightHand"].localToWorld(out.set(0,.106,.051));
+  const palm=(side,out=new V())=>lookup[side==="l"?"LeftHand":"RightHand"].localToWorld(out.set(0,haft?.091:.106,haft?.031:.051));
   function setWetness(body,lower,height,time){bodySoak.value=body;lowerSoak.value=lower;soakHeight.value=height+data.min[1];wetClock.value=time;}
-  return {appearance,root,mesh:visible,bones,lookup,maps,sync,setRowGrip,setGrip,setJumpFinger,palm,setWetness,face,breathing,hairstyle,source:data.source,sourceSha256:data.sourceSha256};
+  return {appearance,root,mesh:visible,bones,lookup,maps,sync,setHaft:v=>{haft=v},setRowGrip,setGrip,setJumpFinger,palm,setWetness,face,breathing,hairstyle,source:data.source,sourceSha256:data.sourceSha256};
 }
 export async function loadMainVisual(driver,parent,options){
   const r=await fetch("/main-character.bin");

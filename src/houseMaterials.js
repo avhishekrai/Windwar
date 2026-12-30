@@ -1,10 +1,11 @@
 import * as T from "three";
 import {snowSurface} from "./snowAccumulation.js";
+import {proceduralFinish} from "./proceduralTextures.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const kinds = ["wood", "plaster", "stone", "slate", "plain"];
 const surfaces = kinds.map(
   (name) =>
-    snowSurface(new T.MeshStandardMaterial({ name, vertexColors: true, roughness: 1 })),
+    proceduralFinish(snowSurface(new T.MeshStandardMaterial({ name, vertexColors: true, roughness: 1 })),name),
 );
 export function setHouseMaps(maps) {
   maps.forEach((set, i) => {
@@ -12,6 +13,7 @@ export function setHouseMaps(maps) {
     m.setValues({
       ...set,
       aoMapIntensity: 0.68,
+      metalness: 0, roughness: [0.96,1,.98,.94][i],
       normalScale: new T.Vector2().setScalar([0.85, 1, 1, 0.88][i]),
     });
     m.needsUpdate = true;

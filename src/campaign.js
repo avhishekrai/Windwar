@@ -1,7 +1,7 @@
 // Expanded Alder Expedition. The old seven chapter save is migrated by ID.
 export const missions=[
- {id:"wood",title:"A Cold Beginning",desc:"Collect fallen branches near Sunrise Ridge. Press G.",goal:"gather",target:4,story:"The range is vast. Make your first foothold."},
- {id:"stone",title:"Gather a Foundation",desc:"Find gray stone piles and press G to collect at least 6 stone.",goal:"stone",target:6},
+ {id:"wood",title:"A Cold Beginning",desc:"Fit an axe at a marked timber tree with G, then chop it to collect wood.",goal:"gather",target:4,story:"The range is vast. Make your first foothold."},
+ {id:"stone",title:"Gather a Foundation",desc:"Craft a pickaxe with G at a rock outcrop, then mine stone.",goal:"stone",target:6},
  {id:"shelter",title:"Shelter Before Dark",desc:"Find clear, level ground. Press B to preview, then B to build your shelter (10 wood).",goal:"shelter",scene:"shelter"},
  {id:"fire",title:"Warmth in the Wild",desc:"Return to your shelter. Press T to construct a campfire using 3 wood and 3 stone.",goal:"fire"},
  {id:"hunt",title:"The First Hunt",desc:"Harvest raw meat from a wild animal. Approach the animal and press G.",goal:"hunt"},

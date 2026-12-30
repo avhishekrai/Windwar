@@ -42,7 +42,7 @@ export function guidePerformance(actor,model){
   const talking=!!state.talking, time=state.time||0, walking=state.walking||0;
   const target=[talking?open:0,talking?round:0,talking?spread:0];
   if(weights)for(let i=0;i<3;i++){const k=dict[shapeNames[i]];weights[k]=damp(weights[k],target[i],target[i]>weights[k]?29:22,dt);}
-  const safe=talking&&!state.climbing&&!state.urgent;
+  const safe=(talking||state.gesturing)&&!state.climbing&&!state.urgent;
   gesture=damp(gesture,safe?1:0,7,dt);
   accent=damp(accent,safe?energy:0,11,dt);
   if(!safe&&gesture<.01)gesture=0;

@@ -1,3 +1,4 @@
+import {forestMixer,loadForestSounds} from "./forestSound.js";
 import {createWildlifeAudio} from "./wildlifeAudio.js";
 ﻿import { trail, river, climate, smooth } from "./land.js";
 export function soundscape(slider) {
@@ -11,7 +12,7 @@ export function soundscape(slider) {
     rain,
     bugs,
     noise,
-    wildlife,
+    wildlife,forest,
     step = 0,
     call = 1,storyDuck=1,blocked=false;
   function layer(freq, pan = 0, dur = 0, volume = 0) {
@@ -57,6 +58,7 @@ export function soundscape(slider) {
     rain = layer(5600);
     bugs = layer(7100);
     wildlife=createWildlifeAudio(ctx,master,noise);
+    loadForestSounds(ctx).then(samples=>{forest=forestMixer(ctx,master,samples)}).catch(e=>console.warn("Forest samples unavailable, using fallback drum",e));
   }
   addEventListener("pointerdown", start);
   addEventListener("keydown", start);
@@ -83,12 +85,34 @@ export function soundscape(slider) {
   }
   return {
     duck(value){const next=value?.28:1;if(next===storyDuck)return;storyDuck=next;if(master)master.gain.setTargetAtTime(+slider.value*storyDuck,ctx.currentTime,.18);},
-    drum(){
-      if(!ctx)return;
+    drum(pan=0,level=1,pitch=1,space){
+      if(!ctx||blocked||+slider.value===0)return false;
+      if(forest){forest(pan,level,pitch,space);return true;}
       const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
-      o.frequency.setValueAtTime(148,t);o.frequency.exponentialRampToValueAtTime(65,t+.13);
-      g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);
-      o.connect(g).connect(master);o.start();o.stop(t+1.65);
+      const stereo=ctx.createStereoPanner();
+      stereo.pan.value=pan;
+      stereo.connect(master);
+      // One quiet reflection from the opposite hillside, routed through the same master.
+      const delay=ctx.createDelay(),echo=ctx.createGain(),reflection=ctx.createStereoPanner();
+      delay.delayTime.value=.29+.18*(1-level);
+      echo.gain.value=.21;
+      reflection.pan.value=-pan*.55;
+      g.connect(delay).connect(echo).connect(reflection).connect(master);
+      o.frequency.setValueAtTime(148*pitch,t);o.frequency.exponentialRampToValueAtTime(65*pitch,t+.13);
+      g.gain.setValueAtTime(.55*level,t);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);
+      o.connect(g).connect(stereo);o.start();o.stop(t+1.65);
+    },
+    impact(kind){
+      if(!ctx||blocked||!noise||!+slider.value)return;
+      const stone=kind==="stone",t=ctx.currentTime;
+      layer(stone?3600:1360,.05,.18,.55);
+      layer(stone?670:245,0,.33,.69);
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.frequency.setValueAtTime((stone?1720:176)*(.97+Math.random()*.06),t);
+      o.frequency.exponentialRampToValueAtTime(stone?1660:81,t+.09);
+      g.gain.setValueAtTime(stone?.065:.23,t);
+      g.gain.exponentialRampToValueAtTime(.0001,t+(stone?.54:.21));
+      o.connect(g).connect(master);o.start();o.stop(t+.56);
     },
     animal(...args){wildlife?.animal(...args);},
     pause(value) {

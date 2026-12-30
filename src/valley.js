@@ -3,11 +3,16 @@ import {bedrooms, sleepingPlaces,nightBlock} from "./night.js";
 import {doko,milletBed} from "./harvestAssets.js";
 import {furnish,household} from "./household.js";
 import {houseMaterial,houseGeometry,surfaceUV} from "./houseMaterials.js";
+import {villagerRig} from "./villagerRig.js";
+import {villagePuja} from "./villagePuja.js";
+import {forestVisits} from "./forestVisits.js";
 import { villagers } from "./villagers.js";
 import { shrine, worshippers } from "./shrine.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { home, ridge } from "./kirat.js";
+import {aftermath,satchel} from "./flood.js";
+import {takeDamagedParts,damagedHome,floodRepairSystem} from "./floodRepairs.js";
+import { strand,home, ridge } from "./kirat.js";
 export function valley(world, ui, audio, hero) {
   const scene = world.scene,
     objects = [],
@@ -34,6 +39,7 @@ export function valley(world, ui, audio, hero) {
       const kind=c===stone?"stone":slate.includes(c)||c===0x41464a?"slate":
         c===wood||timber.includes(c)?"wood":c===clay||(c===red&&h>.2)?"plaster":"plain";
       surfaceUV(g,kind,w,h,d,parts.length,rx<0);
+      g.userData.floodPart={x,y,z,w,h,d,c};
       if(kind==="wood") col.lerp(new T.Color(0xffffff),c===wood?.46:.64);
       if(kind==="plaster") col.set(c===clay?0xffeacb:0xb94c50).multiplyScalar(2.75);
       if(kind==="stone") col.set(0xeee9e6);
@@ -198,7 +204,7 @@ export function valley(world, ui, audio, hero) {
     "Arun",
     "Harka Baje","Dipa","Maya",
   ];
-  const doors = [];
+  const doors = [], repairSites=[];
   world.houseBlock = (x, y, z, r, h) =>
     doors.some((d) => {
       const u = Math.abs(x - d.x),
@@ -363,6 +369,7 @@ export function valley(world, ui, audio, hero) {
       piece(0xd3ad66,-2.51,1.337,hook,.035,.095,.042);
       piece(wood,-2.348,1.37,hook,.05,.20,.092);
     }
+    const damage=takeDamagedParts(owner,parts);parts=damage.sound;
     const house = place([x, z], "Hillside house");
     for (let i = 0; i < 8; i++)
       piece(timber[i % 3], 0.093 + i * 0.186, 1.09, 0, 0.181, 2.12, 0.09);
@@ -380,7 +387,8 @@ export function valley(world, ui, audio, hero) {
     hinge.position.set(x - 0.745, house.position.y, z + 1.66);
     hinge.name = (owner || "Abandoned hut") + " door";
     scene.add(hinge);
-    doors.push({ x, z, y: house.position.y, house, owner, beds:sleepingPlaces(owner), hinge, open: 0, room:furnish(house),heat:0 });
+    const door={ x, z, y: house.position.y, house, owner, beds:sleepingPlaces(owner), hinge, open: 0, room:furnish(house),heat:0 };doors.push(door);
+    if(damage.removed.length)repairSites.push(damagedHome(door,damage.removed));
     if (owner==="Tara"||owner==="Dipa"||owner==="Maya"|| x === -52 || x === -73) return;
     for (let i = 0; i < 3; i++) {
       const pt=[x+4.5,z+i*1.14];
@@ -401,6 +409,20 @@ export function valley(world, ui, audio, hero) {
   ])
     house(x - 1, z - 4);
   world.household=household(world,doors);
+  ui.aamaHouse=doors.find(d=>d.owner==="Aama");
+  // Two repair workers retire to actual sheltered veranda stools, rather than
+  // remaining motionless at their work stations after dark.
+  world.workerRestSites={};
+  for(const [name,owner] of [["Nawang","Tara"],["Lakpa","Bir"]]){
+   const d=doors.find(h=>h.owner===owner);if(!d)continue;
+   const bench=new T.Group();bench.name=name+" veranda rest seat";d.house.add(bench);bench.position.set(-4.05,.14,2.18);
+   const m=new T.MeshStandardMaterial({color:0x85603b,roughness:.88,map:houseMaterial()[0].map,normalMap:houseMaterial()[0].normalMap});
+   const seat=new T.Mesh(new T.BoxGeometry(.58,.095,.43),m);seat.position.y=.37;seat.castShadow=seat.receiveShadow=true;bench.add(seat);
+   for(const x of [-.21,.21])for(const z of [-.15,.15]){const leg=new T.Mesh(new T.BoxGeometry(.07,.36,.07),m);leg.position.set(x,.18,z);leg.castShadow=true;bench.add(leg);}
+   world.landmarks.push([d.x-4.05,d.y+.14,d.z+2.18,.22,.43]);
+   world.workerRestSites[name]={x:d.x-4.05,z:d.z+2.72,y:d.y+.14};
+  }
+  world.floodRepairs=floodRepairSystem(world,repairSites,audio,ui);
   registerVillageWeatherRoofs(world,doors);
   // Terrain warms before the houses exist; refresh the meadow after registering their floors.
   world.gx=Infinity;
@@ -467,11 +489,8 @@ export function valley(world, ui, audio, hero) {
     const edge=Math.min(1.86,v+r),ridge=Math.max(0,v-r),bottom=pavilion.position.y+2.52-.34*edge,top=pavilion.position.y+2.77-.31*ridge;
     return y+h>bottom&&y<top;
   };
-  piece(wood, 0, 0.31, 0, 0.65, 0.55, 0.32);
-  piece(clay, 0, 0.45, 0.05, 0.69, 0.26, 0.35);
-  for (const i of [-1, 1])
-    piece(0x87bdbf, i * 0.21, 0.33, 0.04, 0.06, 0.58, 0.39);
-  const bag = place([2, -9], "Harka’s satchel");
+  const bag = world.satchel=placeModel(strand,"Harka’s satchel",satchel());
+  const flood=aftermath(world,doors);
   for (let i = 0; i < 8; i++)
     piece(
       0x43352f,
@@ -568,6 +587,13 @@ export function valley(world, ui, audio, hero) {
     scene.add(a);
     return a;
   });
+  // Keep the occasional visitor outside the persistent resident roster.
+  const healer=new T.Group();
+  healer.name="Village jhakri";
+  healer.visible=false;
+  scene.add(healer);
+  let animateHealer;
+  const visit=forestVisits(world,audio),puja=world.puja=villagePuja(world,ui,audio);
   let t = 0,
     beat = 0,
     path = [],
@@ -575,9 +601,10 @@ export function valley(world, ui, audio, hero) {
   function move(obj, [x, z], lift = 0) {
     obj.position.set(x, world.heightAt(x, z) + lift, z);
   }
-  return (dt, p, s, o, weather, hour) => {
+  return (dt, p, s, o, weather, hour, az=0) => {
     t += dt;
     const step = s.step;
+    if(s.stage>=1&&!ui.knows?.("Aama"))ui.meet?.("Aama");
     const fest = s.stage >= 11;
     for (const obj of objects) {
       const { x, z } = obj.position;
@@ -586,6 +613,9 @@ export function valley(world, ui, audio, hero) {
     }
     planks.forEach((a) => (a.visible &&= s.stage >= 8));
     bag.visible &&= step === "bag";
+    flood.visible=s.stage<4||ui.menuReplay;
+    world.floodRepairs.update(s,hour,weather);
+    for(const stain of flood.userData.stains)stain.visible=s.stage<10||ui.menuReplay;
     dhan.visible = step === "choice" || s.rescue === true;
     if (s.rescue && !dhan.userData.retiring) ui.relocateNpc?.(dhan, [13, -19]);
     family.visible = step === "rescue" || s.stage >= 10;
@@ -595,7 +625,7 @@ export function valley(world, ui, audio, hero) {
     trees.forEach((a) => (a.visible &&= s.stage >= 9));
 
     marker.visible =
-      !!o.target && o.distance < 84 && !ui.cinematic && !ui.photo;
+      !!o.target && o.distance < 84 && !ui.cinematic && !ui.photo && !ui.chore?.woodWater && !(step==="bag"&&(o.distance<3.5||ui.chore?.satchel));
     if (marker.visible) {
       move(marker, o.target, 2.3 + 0.16 * Math.sin(t * 2));
       marker.position.y = Math.max(marker.position.y, 2.2);
@@ -612,13 +642,34 @@ export function valley(world, ui, audio, hero) {
         ),
           a.scale.setScalar(0.26));
     });
-    if (dark && (beat -= dt) <= 0) {
-      audio.drum();
-      beat = 5;
+    world.drumCue=null;
+    const storyDrum=dark&&Math.hypot(p.x-o.target[0],p.z-o.target[1])<36;
+    const quiet=ui.cinematic||ui.titleOpen||ui.npcSpeech?.speaker||ui.chore||ui.boat?.aboard||ui.combat?.threat;
+    if (storyDrum && !quiet && dt>0 && (beat -= dt) <= 0) {
+      if(audio.drum()!==false)world.drumCue={x:o.target[0],z:o.target[1]};
+      beat = 5+Math.random()*7;
     }
-    spirit.visible =
-      step === "listen" || (step === "landing" && weather > 0.4) || !!ui.vision;
-    if (spirit.visible)
+    const scripted=step==="listen"||(step==="landing"&&weather>.4)||!!ui.vision;
+    const town=hero&&puja.update(dt,p,hour,az,weather,scripted||storyDrum||ui.cinematic||ui.titleOpen||ui.menuReplay||ui.chore?.kind==="bed"||ui.combat?.threat||step==="dance");
+    const forest=visit(dt,p,hour,az,quiet||scripted||storyDrum||town);
+    world.forestFigure=forest||scripted?spirit:null;
+    healer.visible=!!town;
+    if(town){
+      move(healer,[town.x,town.z]);
+      healer.rotation.y=town.yaw;
+      healer.userData.drumPose=town.pose;
+      healer.userData.forestFade=town.fade;
+      animateHealer??=villagerRig(hero,healer,17,healer.name);
+      animateHealer(dt,t,1.1*town.pose.leave);
+    }
+    const glimpse=forest;
+    spirit.visible=scripted||!!glimpse;
+    spirit.userData.forestFade=glimpse?.fade??1;
+    spirit.userData.drumPose=glimpse?.pose;
+    if(glimpse){
+      move(spirit,[glimpse.x,glimpse.z]);
+      spirit.rotation.y=glimpse.yaw;
+    }else if (scripted)
       move(
         spirit,
         ui.vision ? ridge : step === "landing" ? [-219, -240] : [-155, -300],

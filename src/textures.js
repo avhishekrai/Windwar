@@ -1,6 +1,7 @@
 import {setHouseMaps} from "./houseMaterials.js";
 import {snowSurface} from "./snowAccumulation.js";
 import * as T from "three";
+import {outdoorPBR} from "./pbrMaterials.js";
 import { displacementMap } from "./renderMaps.js";
 
 // Vite serves the original JPEG files. The single-file export supplies the
@@ -36,7 +37,7 @@ function set(id) {
     normalMap: load(id, "nor_gl"),
     aoMap: arm,
     roughnessMap: arm,
-    metalnessMap: arm,
+    // Scanned wood and masonry are dielectrics, not layered metals.
   };
 }
 export const pine = set("pine_bark"),
@@ -54,16 +55,16 @@ mountainAtlas.anisotropy=4;
 export const texturesReady = Promise.all(pending);
 export function tuneSurfaceTextures(renderer,q){const limit=renderer.capabilities.getMaxAnisotropy();const all=new Set([pine,grass,trail,rock,...houseMaps].flatMap(m=>Object.values(m)));for(const t of all){t.anisotropy=Math.min(limit,[2,4,8,16][q]);t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;}}
 const rockHeight = displacementMap();
-export function rockMaterial(tint) {
-  return snowSurface(new T.MeshStandardMaterial({
+export function rockMaterial(tint, relief = .075) {
+  return outdoorPBR(snowSurface(new T.MeshStandardMaterial({
     ...rock,
     displacementMap: rockHeight,
-    displacementScale: .075,
-    displacementBias: -.0375,
+    displacementScale: relief,
+    displacementBias: -relief * .5,
     color: tint,
     normalScale: new T.Vector2(1.05, 1.05),
     aoMapIntensity: 0.68,
     roughness: 1,
     metalness: 0,
-  }));
+  })),"rock");
 }

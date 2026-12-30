@@ -1,7 +1,9 @@
 import * as T from "three";
+import {metalMaterial} from "./pbrMaterials.js";
 import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 import {createCampSmoke} from "./campSmoke.js";
 import {makeFlames} from "./campFlames.js";
+import {emberMaterial,emberIntensity} from "./emissive.js";
 export const fireCost={wood:3,stone:3}, fireSeconds=240, fuelWood=1, fuelSeconds=120, cookSeconds=3;
 export function fireSite(world,site){
   for(const [x,z] of [[3.6,2.2],[-3.6,2.2],[3.7,-1.2],[-3.7,-1.2],[0,4.6]]){
@@ -43,20 +45,20 @@ export function makeFire(scene,site){
   for(let i=0;i<5;i++){const len=.60+rand(i+112)*.17;
     const log=new T.Mesh(new T.CylinderGeometry(.061+rand(i+7)*.015,.075,len,14,3),[wood,endMat,endMat]);
     log.rotation.set(Math.PI/2,i*Math.PI/5+.22,(i%2)*.22);log.position.set(Math.sin(i*2.4)*.07,.11+(i%2)*.065,Math.cos(i*2.4)*.07);log.castShadow=log.receiveShadow=true;root.add(log);}
-  const coalMat=new T.MeshStandardMaterial({color:0x2c1710,emissive:0xa12b04,emissiveIntensity:.65,roughness:1});
+  const coalMat=emberMaterial();
   const coals=new T.InstancedMesh(new T.IcosahedronGeometry(.04,1),coalMat,38);coals.name="Glowing coal bed";
   for(let i=0;i<coals.count;i++){const a=i*2.39996,r=Math.sqrt(rand(i+64))*.37;dummy.position.set(Math.cos(a)*r,.055+rand(i+200)*.09,Math.sin(a)*r);dummy.rotation.set(i*.3,a,i*.42);dummy.scale.set(.65+rand(i+19),.35+rand(i+31)*.40,.50+rand(i+54));dummy.updateMatrix();coals.setMatrixAt(i,dummy.matrix);coals.setColorAt(i,new T.Color().setHSL(.025+.04*rand(i+12),.75,.25+.22*rand(i+29)));}
   root.add(coals);
   const flames=makeFlames(root);
   const light=new T.PointLight(0xff9a55,2.2,4.6,2);light.position.y=.40;root.add(light);
   const smoke=createCampSmoke(scene,root);
-  const iron=new T.MeshStandardMaterial({color:0x3b3b38,roughness:.8,metalness:.5});
+  const iron=metalMaterial(0x3b3b38,{roughness:1,metalness:.62});
   for(const sign of [-1,1]){const leg=new T.Mesh(new T.CylinderGeometry(.025,.03,.46,6),iron);leg.position.set(sign*.38,.23,0);root.add(leg);}
   for(let i=0;i<5;i++){const bar=new T.Mesh(new T.CylinderGeometry(.012,.012,.78,6),iron);bar.rotation.z=Math.PI/2;bar.position.set(0,.455,(i-2)*.10);root.add(bar);}
   const food=new T.Mesh(new T.BoxGeometry(.20,.065,.11),new T.MeshStandardMaterial({color:0xa65036,roughness:.9}));food.position.set(.17,.5,.13);root.add(food);food.visible=false;
   function update(time,lit,cooking){
     light.intensity=lit?2.2+.42*Math.sin(time*8.2)+.26*Math.sin(time*15.1):0;
-    coalMat.emissiveIntensity=lit?.58+.16*Math.sin(time*9.7):0;
+    coalMat.emissiveIntensity=emberIntensity(time,lit);
     food.visible=lit&&cooking;flames.update(time,lit);smoke.update(time,lit,cooking);
   }
   update(0,true,false);return {root,update};

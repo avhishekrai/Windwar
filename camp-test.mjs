@@ -4,6 +4,7 @@ import { loadHero } from "./src/hero.js";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { camp } from "./src/camp.js";
+import {woodRespawn} from "./src/woodWater.js";
 import { fauna } from "./src/fauna.js";
 const dom = {},
   events = new EventTarget();
@@ -26,7 +27,7 @@ const testRack=process.argv.includes('--rack');
 const testHome=testRack||process.argv.includes('--home');
 let data;
 globalThis.localStorage = {
-  getItem: key => testHome&&key==='windward.camp.1'?JSON.stringify({wood:14,eggs:1,level:0,bow:testRack?1:0,arrows:testRack?6:0,hides:0,used:{}}):null,
+  getItem: key => (testHome||process.argv.includes('--bridge')||process.argv.includes('--trade'))&&key==='windward.camp.1'?JSON.stringify({wood:14,eggs:1,level:0,bow:testRack?1:0,arrows:testRack?6:0,hides:0,used:{}}):null,
   setItem: (_, s) => (data = JSON.parse(s)),
 };
 let now = 10000;
@@ -421,8 +422,10 @@ assert.equal(scene.getObjectByName("Held bow").visible,false);
 mouse("mousedown",2);
 assert.ok(!ui.aim);
 key("C");
-assert.equal(ui.campInfo().wood,14);
+assert.equal(ui.campInfo().wood,0);
 assert.equal(ui.campInfo().arrows,0);
+// Supply timber for the independent archery tests.
+ui.market({id:1,name:"Bir",profile:{role:"farmer"}}).store.wood=14;
 // Keep the archery targets at their test positions while the crafting clock advances.
 const advanceAnimals=animals.update;
 animals.update=()=>{};
@@ -477,7 +480,17 @@ key("C");finishCraft();
 assert.equal(data.wood,6);
 key("G");
 key("G");
-assert.equal(data.wood,14);
+assert.equal(data.wood,6,"No ground pickups");
+function harvestAt(x,z){
+ root.position.set(x,20,z+1.35);step();key("G");
+ assert.ok(ui.chore?.woodWater);
+ root.position.copy(ui.chore.goal);
+ for(let i=0;i<150&&ui.chore;i++)step();
+ assert(!ui.chore);
+}
+harvestAt(9.5,-7.5);assert(data.axe);
+harvestAt(9.5,-7.5);harvestAt(14,-5);
+root.position.set(0,20,0);step();
 console.log("Unarmed start, blocked equip, crafting costs and visible equipment passed.");
 animals.update=advanceAnimals;
 const shaft = new T.Group();
@@ -678,18 +691,17 @@ assert.ok(world.campFloor(0, -6, 20) > 20);
 key("B");
 assert.equal(data.level, 1);
 for (let i = 0; i < 13; i++) {
-  now += 91000;
-  step();
-  key("G");
+  now += woodRespawn+1000;
+  harvestAt(9.5,-7.5);
 }
+root.position.set(0,20,0);step();
 // Stone is required before the cabin and lodge upgrades.
 key("B");
 assert.equal(data.level, 1);
-root.position.set(-4.6, 20, -2.5);
+harvestAt(-4.6,-2.5);assert(data.pickaxe);
 for (let i = 0; i < 7; i++) {
-  now += 91000;
-  step();
-  key("G");
+  now += woodRespawn+1000;
+  harvestAt(-4.6,-2.5);
 }
 assert.ok(data.stone >= 21, "stone collection must work");
 root.position.set(0, 20, 0);

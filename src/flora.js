@@ -1,4 +1,5 @@
 import { rockMaterial } from "./textures.js";
+import {prepareMaskTexture,grassMask} from "./alphaMask.js";
 import { treeModel } from "./trees.js";
 import { realisticTree } from "./realisticTrees.js";
 import * as T from "three";
@@ -109,7 +110,7 @@ const crossed = mergeGeometries([plane, plane.clone().rotateY(Math.PI / 2)]);
 const leaves = Array.from({ length: 5 }, (_, i) =>
   sway(
     new T.MeshLambertMaterial({
-      map: crown(i),
+      map: prepareMaskTexture(crown(i),.39),
       alphaTest: 0.39,
       side: T.DoubleSide,
       emissive: 0x080902,
@@ -151,30 +152,47 @@ for (let i = 0; i < 7; i++)
     );
   }
 const fern = mergeGeometries(fernParts);
-const rock = new T.IcosahedronGeometry(1, 2),
-  p = rock.attributes.position;
-for (let i = 0; i < p.count; i++) {
-  let x = p.getX(i),
-    y = p.getY(i),
-    z = p.getZ(i),
-    s = 1 + 0.25 * noise(x + z, y, 0.61) + 0.1 * noise(x, y + z, 0.19);
-  p.setXYZ(i, x * s, Math.min(0.69, y * s * 0.86), z * s * 0.82);
+function rockGeometry(detail, smoothSurface=false){
+  const geometry=new T.IcosahedronGeometry(1,detail), p=geometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const s=1+.25*noise(x+z,y,.61)+.1*noise(x,y+z,.19);
+    p.setXYZ(i,x*s,Math.min(.69,y*s*.86),z*s*.82);
+  }
+  geometry.computeVertexNormals();
+  if(smoothSurface){
+    // Duplicated triangle/UV vertices must displace in the same direction.
+    // Average their normals by spatial position without welding texture seams.
+    const normals=geometry.attributes.normal, shared=new Map(), keys=[];
+    for(let i=0;i<p.count;i++){
+      const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*100000)).join(",");
+      keys.push(key);
+      if(!shared.has(key))shared.set(key,new T.Vector3());
+      shared.get(key).add(new T.Vector3().fromBufferAttribute(normals,i));
+    }
+    for(const v of shared.values())v.normalize();
+    keys.forEach((key,i)=>{const v=shared.get(key);normals.setXYZ(i,v.x,v.y,v.z);});
+  }
+  return geometry;
 }
-rock.computeVertexNormals();
-export const granite = rockMaterial(0xe8ddd1);
-const dummy = new T.Object3D(),
-  tint = new T.Color();
+const rock=rockGeometry(2), detailedRock=rockGeometry(5,true);
+export const granite=rockMaterial(0xe8ddd1), detailedGranite=rockMaterial(0xe8ddd1,.14);
+const tint = new T.Color();
 export function batch(parent, g, mat, rows, shadow = true) {
   if (!rows.length) return;
   let obj = new T.InstancedMesh(g, mat, rows.length);
-  rows.forEach(([x, y, z, h, a, sx = h, sz = h, color = 0xffffff], i) => {
-    dummy.position.set(x, y, z);
-    dummy.scale.set(sx, h, sz);
-    dummy.rotation.y = a;
-    dummy.updateMatrix();
-    obj.setMatrixAt(i, dummy.matrix);
-    obj.setColorAt(i, tint.set(color));
+  obj.matrixAutoUpdate=false;obj.updateMatrix();
+  // All vegetation instances use Y-axis rotation and independent scale.
+  // Write their column-major transforms directly, without an Object3D or quaternion per blade.
+  const matrix=obj.instanceMatrix.array;
+  rows.forEach(([x,y,z,h,a,sx=h,sz=h,color=0xffffff],i)=>{
+    const k=i*16,c=Math.cos(a||0),s=Math.sin(a||0);
+    matrix[k]=c*sx;matrix[k+2]=-s*sx;matrix[k+5]=h;
+    matrix[k+8]=s*sz;matrix[k+10]=c*sz;
+    matrix[k+12]=x;matrix[k+13]=y;matrix[k+14]=z;matrix[k+15]=1;
+    obj.setColorAt(i,tint.set(color));
   });
+  obj.instanceMatrix.needsUpdate=true;
   if(mat.userData.windDepth)obj.customDepthMaterial=mat.userData.windDepth;
   obj.castShadow = shadow;
   obj.receiveShadow = true;
@@ -197,7 +215,8 @@ export function grove(parent, { trees, rocks, l }, quality) {
     rows.push({ x, y, z, h, a, type: l >= 2 ? 0 : species, tone });
     if (l <= 1) solid.push([x, y, z, h * (species===2||species===3?.031:.018), h]);
   }
-  batch(parent, rock, granite, rocks, l < 2);
+  const reliefDetail=quality>=2&&l===0;
+  batch(parent, reliefDetail?detailedRock:rock, reliefDetail?detailedGranite:granite, rocks, l < 2);
   for (let [x, y, z, h] of rocks)
     if (h > 0.36) solid.push([x, y - h * 0.4, z, h * 0.85, h * 1.1]);
   let last = "",
@@ -211,7 +230,7 @@ export function grove(parent, { trees, rocks, l }, quality) {
       const { x, y, z, h, a, type, tone } = rows[i];
       const d2=(x-px)**2+(z-pz)**2;
       if (l === 0 && d2 < radius * radius) {
-        const imported=(type===2||type===3) && d2<detailedRadius*detailedRadius && realisticTree(type);
+        const imported=(type===2||type===3) && tone<.68 && d2<detailedRadius*detailedRadius && realisticTree(type);
         near.push([i, imported || null]);
       }
       else
@@ -230,7 +249,7 @@ export function grove(parent, { trees, rocks, l }, quality) {
     if (previous && last === signature) return;
     last = signature;
     if (previous) remove(previous);
-    previous = new T.Group();
+    previous = new T.Group();previous.matrixAutoUpdate=false;previous.updateMatrix();
     parent.add(previous);
     far.forEach((list, i) =>
       batch(previous, crossed, leaves[i], list, l === 0),
@@ -238,7 +257,7 @@ export function grove(parent, { trees, rocks, l }, quality) {
     const groups = new Map();
     for (const [i, imported] of near) {
       const { x, y, z, h, a, type, tone } = rows[i],
-        model = imported || treeModel(type, Math.floor(tone * 3));
+        model = imported || treeModel(type, Math.floor(tone * 3),quality);
       if (!groups.has(model)) groups.set(model, []);
       const width = h * 0.1 * (0.9 + tone * 0.24) * (imported?.67:1);
       groups
@@ -261,7 +280,7 @@ export function grove(parent, { trees, rocks, l }, quality) {
   }
   return { solid, refresh: l === 0 ? refresh : null, init: refresh };
 }
-const blades = [],
+const blades = [], bladeUV=[],
   colors = [];
 for (let k = 0; k < 10; k++) {
   let a = rand() * 6.28,
@@ -272,16 +291,19 @@ for (let k = 0; k < 10; k++) {
     v = 0.022 * Math.sin(a);
   blades.push(x - u, 0, z - v, x + u, 0, z + v, x + v * 6, h, z - u * 6);
   colors.push(0.25, 0.29, 0.12, 0.39, 0.39, 0.19, 1, 0.98, 0.57);
+  bladeUV.push(0,0,1,0,.5,1);
 }
 const tuft = new T.BufferGeometry();
 tuft.setAttribute("position", new T.Float32BufferAttribute(blades, 3));
 tuft.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+tuft.setAttribute("uv",new T.Float32BufferAttribute(bladeUV,2));
 tuft.computeVertexNormals();
 const green = sway(
   new T.MeshLambertMaterial({
     side: T.DoubleSide,
     vertexColors: true,
     emissive: 0x121302,
+    map: grassMask(), alphaTest:.4, transparent:false, depthWrite:true,
   }),
   true,
 );
@@ -297,7 +319,8 @@ const stalk = new T.CylinderGeometry(0.006, 0.008, 1, 3).translate(0, 0.5, 0);
 const stems = sway(new T.MeshLambertMaterial({ color: 0x647631 }), true);
 const bloom = sway(new T.MeshLambertMaterial({ side: T.DoubleSide }), true);
 const newCap = new T.MeshLambertMaterial({ color: 0xaa5536 });
-export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
+// Generate one row per yield so traversal never rebuilds tens of thousands of blades in one frame.
+export function* meadowWork(scene, X, Z, ground, q, exclude = ()=>false) {
   let group = new T.Group(),
     grass = [],
     flowers = [],
@@ -307,7 +330,7 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
     sticks = [],
     shrubs = [];
   const count = [9, 17, 23, 28][q];
-  for (let row = Z - 26; row < Z + 26; row += 2)
+  for (let row = Z - 26; row < Z + 26; row += 2) {
     for (let colX = X - 26; colX < X + 26; colX += 2) {
       const r = random((hash(row, colX) * 1e8) | 0);
       const d = Math.hypot(row - Z, colX - X);
@@ -357,6 +380,8 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
           ]);
       }
     }
+    yield;
+  }
   batch(group, twig, wood, sticks, false);
   batch(group, cap, newCap, fungi, false);
   batch(group, stem, forestMat, fungi, false);
@@ -369,13 +394,20 @@ export function meadow(scene, X, Z, ground, q, exclude = ()=>false) {
     flowers.map((t) => t.slice(0, 7)),
     false,
   );
+  yield;
   batch(group, tuft, green, grass, false);
+  yield;
   batch(group, petals, bloom, flowers, false);
   batch(group, rock, granite, stones, false);
+  group.matrixAutoUpdate=false;group.updateMatrix();
   // Keep tiny decorative vegetation out of the separate mirror render.
   group.traverse(o=>{if(o.isMesh)o.layers.set(1);});
   scene.add(group);
   return group;
+}
+export function meadow(scene,X,Z,ground,q,exclude){
+  const work=meadowWork(scene,X,Z,ground,q,exclude);
+  let next;do{next=work.next()}while(!next.done);return next.value;
 }
 export function remove(group) {
   group.removeFromParent();

@@ -66,8 +66,10 @@ export function watchScene(root, visit) {
 export function nativeRatio(dpr,width,height){return Math.min(Math.max(.5,dpr||1),Math.sqrt(8294400/Math.max(1,width*height)));}
 export function resolutionLimits(q,dpr,width,height,mode="auto") {
   const area=Math.max(1,width*height),native=nativeRatio(dpr,width,height);
-  // Ultra is genuinely native by default; adaptive scaling cannot silently degrade it.
-  if(mode==="native"||(q===3&&mode!=="balanced"))return {maximum:native,minimum:native};
+  // Native locks the image. Auto starts Ultra at native and backs off only under sustained load;
+  // the separate textures, foliage, displacement and other Ultra features are untouched.
+  if(mode==="native")return {maximum:native,minimum:native};
+  if(q===3&&mode==="auto")return {maximum:native,minimum:Math.min(native,Math.max(.65,native*.78))};
   const maximum=Math.min(native,[.72,.9,1,1.1][q],Math.sqrt([500000,720000,1100000,1500000][q]/area));
   const minimum=Math.min(maximum,[.55,.65,.76,.83][q],Math.max(.48,Math.sqrt([210000,320000,520000,720000][q]/area)));
   return {maximum,minimum};
@@ -76,8 +78,9 @@ export function renderGovernor() {
   let level=0, slow=0, fast=0;
   return {
     get level(){return level;},
-    sample(fps){
-      slow=fps<30?slow+1:0;fast=fps>42?fast+1:0;
+    sample(fps,lateFraction=0){
+      // Sustained late frames matter more than the average FPS alone. A rare streaming spike is ignored.
+      slow=fps<30||(fps<49&&lateFraction>.20)?slow+1:0;fast=fps>48&&lateFraction<.12?fast+1:0;
       if(slow>=2&&level<2){level++;slow=fast=0;}
       else if(fast>=6&&level>0){level--;slow=fast=0;}
       return level;
@@ -89,9 +92,9 @@ export function resolutionController(maximum, minimum = .55) {
   return {
     get scale() { return scale; },
     setBounds(max,min){maximum=max;minimum=Math.min(max,min);scale=Math.max(minimum,Math.min(maximum,scale));return scale;},
-    sample(fps) {
-      slow = fps < 45 ? slow + 1 : 0;
-      fast = fps > 58 ? fast + 1 : 0;
+    sample(fps,lateFraction=0) {
+      slow = fps < 45 || (fps<50&&lateFraction>.25) ? slow + 1 : 0;
+      fast = fps > 58 && lateFraction<.12 ? fast + 1 : 0;
       let next = scale;
       if (slow >= 2) { next = Math.max(minimum, scale - (fps < 27 ? .09 : .045)); slow = fast = 0; }
       if (fast >= 4) { next = Math.min(maximum, scale + .025); slow = fast = 0; }

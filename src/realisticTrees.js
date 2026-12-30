@@ -2,6 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { sway } from "./material.js";
 import { modelBuffer } from "./modelBuffer.js";
+import { cutoutMaterial } from "./alphaMask.js";
 
 let imported=[];
 export async function loadRealisticTrees(){
@@ -23,7 +24,7 @@ export async function loadRealisticTrees(){
     if(!stem||!canopy)throw Error("Incomplete tree variant "+i);
     // The original masks are retained; masked fragments allow normal depth,
     // soft shadow maps and efficient instanced foliage without sorting.
-    foliage.transparent=false;foliage.alphaTest=.38;foliage.depthWrite=true;
+    cutoutMaterial(foliage,.38);
     models.push({stem,wood,canopy,foliage});
   }
   // GLTFLoader shares the leaf material across the variants. Patch it once.

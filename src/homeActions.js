@@ -64,6 +64,8 @@ export function homeActions(world, hero, ui, store, save, say, bow) {
     undo();
     restore?.();
   };
+  ui.storyStir=(d,t)=>animate({kind:"cook",clock:t,t:1,d});
+  ui.endStir=undo;
   ui.stamina = 100;
   function nearby() {
     const d = world.household?.doors.find(
@@ -91,6 +93,7 @@ export function homeActions(world, hero, ui, store, save, say, bow) {
       return true;
     }
     const { kind, d, x, z } = site;
+    if(kind==="cook"&&d===ui.aamaHouse&&ui.cookForFamilies?.())return true;
     const ingredient = store.eggs ? "eggs" : store.milk ? "milk" : store.meat ? "meat" : "millet";
     if (kind === "cook" && !store[ingredient]) {
       say("Collect eggs, milk, raw meat or millet first");

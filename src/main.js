@@ -1,3 +1,4 @@
+import {chapterScene} from "./chapterScene.js";
 import {shelteredByRoof} from "./roofWeather.js";
 import {mountainWeather} from "./mountainSafety.js";
 import {snowIntensity} from "./alpineSnow.js";
@@ -18,8 +19,9 @@ import {farm} from "./farm.js";
 import { loadBear } from "./bear.js";
 import {exportProgress,importProgress} from "./saveTransfer.js";
 import {hasProgress,newGame,archives,restoreArchive,chapterRows,checkpointKey,readCheckpoint,openGround,makeCheckpoint} from "./mainMenu.js";
-import { loadRealisticTrees } from "./realisticTrees.js";
+import { realisticTree, loadRealisticTrees } from "./realisticTrees.js";
 import { resolutionController,resolutionLimits,renderGovernor,nativeRatio } from "./performance.js";
+import {stablePointLights} from "./lightBudget.js";
 import { expedition, missions } from "./kirat.js";
 import {alpineSteps,trailSteps,guideUnlocked,ropeUnlocked,trekUnlocked,alpineEvent,storyTrekObjective,createSummitClue,villageDeparture} from "./everestStory.js";
 import {valley} from "./valley.js";
@@ -34,11 +36,16 @@ import { camp } from "./camp.js";
 import { fauna } from "./fauna.js";
 import { rowboat } from "./rowboat.js";
 import { shoals } from "./fish.js";
-import { texturesReady,tuneSurfaceTextures,mountainAtlas } from "./textures.js";
+import { texturesReady,tuneSurfaceTextures,mountainAtlas,pine,rock } from "./textures.js";
 import { waterLevel } from "./land.js";
 import { pipeline } from "./post.js";
 import { life } from "./life.js";
+import {woodlandReaction} from "./woodlandReaction.js";
+import {lakeExit} from "./lakeExit.js";
+import {hairMotion} from "./hairMotion.js";
+import {garment} from "./garment.js";
 import { precipitation } from "./weatherEffects.js";
+import {createEnvironmentParticles} from "./environmentParticles.js";
 import { places, sites } from "./places.js";
 import {createTrailMap} from "./trailMap.js";
 import {navigationInfo} from "./navigation.js";
@@ -96,12 +103,14 @@ renderer.debug.onShaderError = (gl, program, v, f) => {
 const canvas = renderer.domElement;
 document.body.prepend(canvas);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.type = q>=2 ? T.BasicShadowMap : T.PCFShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 tuneSurfaceTextures(renderer,q);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(56, innerWidth / innerHeight, 0.12, 4200);
+scene.matrixAutoUpdate=false;scene.updateMatrix();
 scene.add(camera);
+const localLights=stablePointLights(scene,q>=2?4:3);
 // Ground clutter is rendered in the main view, not the expensive planar mirror.
 camera.layers.enable(1);
 const world = new World(scene, q),
@@ -124,7 +133,7 @@ function resize() {
 }
 resize();
 addEventListener("resize", resize);
-const atmosphereState = { weather: 0, under: false, renderScale:postEnabled?scale/outputScale():1, load:0 };
+const atmosphereState = { weather: 0, under: false, renderScale:postEnabled?scale/outputScale():1, load:0,volume:sky.volumeState };
 const render = pipeline(renderer, scene, camera, q, sky.sun, atmosphereState);
 // Generate nearby terrain concurrently with the character and textures.
 let warming = true;
@@ -150,7 +159,11 @@ const boat = rowboat(world, hero),
   wildlife = shoals(world, q);
 ui.boat = boat;
 const controller = controls(hero, camera, world, canvas, ui);
+const emerge=lakeExit(hero),listenToForest=woodlandReaction(hero,world,camera);
+const playerHair=hairMotion(hero.root,hero.visual.lookup.Head,hero.visual.mesh,{player:true});
+const outfit=garment(hero.visual.mesh,hero.root);
 const weatherEffects=precipitation(world,hero,q);
+const environmentParticles=createEnvironmentParticles(world,hero,q);
 const preference=(key,fallback,min,max)=>{try{const raw=localStorage.getItem("windward.pref."+key);const n=raw===null?fallback:Number(raw);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback}catch{return fallback}};
 const savePreference=(key,value)=>{try{localStorage.setItem("windward.pref."+key,String(value))}catch{}};
 $("sound").value=preference("sound",.42,0,1);$("sound").addEventListener("input",e=>savePreference("sound",e.target.value));
@@ -163,6 +176,8 @@ const audio = soundscape($("sound")),
     show();
   });
 world.wildlifeSound=audio.animal;
+world.realisticTree=realisticTree;world.workImpact=audio.impact;
+world.workSurfaces={pine,rock};
 const survival = camp(
   world,
   camera,
@@ -177,7 +192,11 @@ world.farm=farm(world,stock);
 const flocks=foothills(world,stock);
 const coat=snowCoat(scene,hero.root,["l","r"].map(side=>["upperarm","lowerarm","hand"].map(n=>hero.boneByName[n+"_"+side])),1,hero.visual.mesh,[hero.visual.lookup.LeftArm,hero.visual.lookup.RightArm]);
 ui.npcStorage=reviewMode?null:localStorage;
+import {recoveryScene} from "./flood.js";
 const valleyUpdate=valley(world,ui,audio,hero);
+const shrineDiagnostics=["Dipa","Kaji"].map(name=>({name,actor:ui.cinematicActor?.(name)}));
+const recoverBag=recoveryScene(world,hero,ui,camera,world.satchel);
+ui.cancelSatchel=recoverBag.cancel;
 import {expeditionGuide,campSpawn} from "./nims.js";
 const legend=expeditionGuide(world);
 const updateSummitCase=createSummitClue(world);
@@ -192,7 +211,7 @@ let trekLoading=false,trekLoadTime=0;
 const summitSelected=()=>ropeUnlocked(campaign.state)&&(trekSummit||ui.chore?.climb||(!trekScenic&&(atClimbingLine(player)||onSummitApproach(player))));
 const currentObjective=()=>inTrekRegion(player.x,player.z)?(storyTrekObjective(campaign.state,player,!!ui.chore?.climb,ascent.reachable(),legend.position)||(summitSelected()?summitObjective(player,!!ui.chore?.climb,ascent.reachable()):trekObjective(player,trekScenic))):campaign.objective(player,boat,ui.campInfo());
 const ascent=everest(world,hero,ui,controller,$("alpine"));
-let mountainAfterIntro=false;
+let mountainAfterIntro=false,khumbuArrival=false;
 function goToMountain(start=gokyoSpawn){
   legend.reset();
   $('trek-loading').firstElementChild.textContent=start===campSpawn?'EVEREST BASE CAMP · 5,364 m':'GOKYO · SOLUKHUMBU';
@@ -353,7 +372,7 @@ function startReplay(fromTitle){
 }
 function onDirectorChange(){
   if(mountainAfterIntro&&!ui.cinematic&&!ui.menuReplay){
-    mountainAfterIntro=false;goToMountain(gokyoSpawn);return;
+    mountainAfterIntro=false;khumbuArrival=true;goToMountain(gokyoSpawn);return;
   }
   if(ui.menuReplay&&!ui.cinematic&&replayReturn){
     const saved=replayReturn;replayReturn=null;ui.menuReplay=false;hour=saved.hour;
@@ -376,6 +395,18 @@ $("restore-yes").onclick=()=>{
 };
 $("cinematic-skip").onclick=()=>director.stop();
 let missionStage=-1,toastTime=0,missionRefresh=0;
+ui.startFood=phase=>{
+  if(ui.chore||ui.aim||ui.combat?.threat||queuedScene)return false;
+  npcVoice.stop();pendingNpcQuest=null;
+  const started=director.start(["porridge","sanu","rupa"][phase]);
+  if(started&&phase)ui.meet?.(phase===1?"Sanu":"Rupa");
+  return started;
+};
+ui.cookForFamilies=()=>{
+  if(campaign.state.step!=="meal"||campaign.state.foodPhase)return false;
+  campaign.act("KeyK");return true;
+};
+ui.startHearth=()=>{npcVoice.stop();director.start("hearth")};
 function updateMission(dt,state){
   if(inTrekRegion(player.x,player.z)){
     if(!ui.cinematic&&!ui.photo&&!trekLoading&&!world.haul&&!world.slide)advanceMountain();
@@ -400,12 +431,13 @@ function updateMission(dt,state){
       if(result.complete){
         $("mission-toast").hidden=true;toastTime=0;
         $("mission-log").hidden=true;
-        const m=result.mission;const lines=m.id==="storm"?[campaign.state.rescue?"Maya • Dhanraj is safe. He carried the seed grain up the hill.":"Maya • I sent a search party back for Dhanraj.", "Aama • Smoke at the high shelter! That’s his fire. Go at first light, Kiran."]:m.lines;if(m.id==="return"){npcVoice.stop();director.start("homecoming");}
+        const m=result.mission;if(m.id==="return"){npcVoice.stop();director.start("homecoming");}
+        else if(m.id==="food"){savePosition(true);}
+        else if(m.id==="hearth"){ui.hearthSeen=false;}
         else {
           if(m.id==="expedition")mountainAfterIntro=true;
-          const next={title:m.title,subtitle:m.id==="dance"?"UDHAULI   /   HARKA BAJE":"ECHOES OF KIRAT   /   "+(campaign.state.stage)+" OF "+missions.length,lines,range:7,duration:m.id==="dance"||m.id==="everestClue"?17:10,finale:m.id==="everestClue"};
-          // A recorded quest reply plays before the legacy, non-voiced chapter transition.
-          // Homecoming already includes its own dialogue, so it has priority above.
+          // Let the quest conversation finish before starting the recorded chapter.
+          const next=chapterScene(m,campaign.state.stage,missions.length,campaign.state.rescue);
           if(voiced){npcVoice.speak(voiced);queuedScene=next;}
           else{npcVoice.stop();director.start(next);}
         }
@@ -458,7 +490,7 @@ let hour = 16.85,
   hidden = false,
   frames = 0,
   fps = 0,
-  elapsed = 0,
+  elapsed = 0, lateFrames=0,
   last = performance.now(),
   ready = false,
   hudRefresh = 0, lastCompassAz = Infinity;
@@ -576,11 +608,15 @@ addEventListener("keydown", (e) => {
     if(e.code==='KeyY'&&!ui.chore&&!queuedScene&&guideUnlocked(campaign.state)&&legend.talk()){advanceMountain({interact:true,talked:true,guideNear:true});trekSummit=true;trekScenic=false;missionRefresh=0;savePosition(true);e.preventDefault();return;}
     if(e.code==='KeyY'&&!ui.chore&&!queuedScene&&!inTrekRegion(player.x,player.z)){const step=campaign.state.step;const near=Math.hypot(player.x-villageDeparture[0],player.z-villageDeparture[1])<4;
       if(alpineSteps.includes(step)&&near){e.preventDefault();goToMountain(trailSteps.includes(step)?gokyoSpawn:campSpawn);return;}
-      if(['expeditionLetter','expeditionDepart','returnClue'].includes(step)&&campaign.objective(player,boat,ui.campInfo()).interaction){campaign.act(e.code);e.preventDefault();return;}
+      if(['fire','meal','expeditionLetter','expeditionDepart','returnClue'].includes(step)&&campaign.objective(player,boat,ui.campInfo()).interaction){campaign.act(e.code);e.preventDefault();return;}
     }
     if(!inTrekRegion(player.x,player.z)&&!ui.chore&&!queuedScene&&(e.code==="KeyY"||e.code==="KeyX")){
       npcVoice.unlock();
       const o=campaign.objective(player,boat,ui.campInfo());
+      if(campaign.state.step==="bag"&&e.code==="KeyY"&&o.interaction){
+        if(o.interaction&&!currentState?.swim){ui.satchelHint="";recoverBag.begin();}
+        return;
+      }
       const reply=e.code==="KeyY"&&ui.converse?.(campaign.state,o);
       const conv=e.code==="KeyY"?ui.lastConversation:null;
       if(reply&&conv){npcVoice.speak(conv);}
@@ -598,7 +634,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyP") ui.photo = !ui.photo;
   if (e.code === "KeyH") hidden = !hidden;
   if (e.code === "Enter" && ui.photo) {
-    render();
+    localLights.sync(camera);render();
     const a = document.createElement("a");
     a.download = "Windward.png";
     a.href = canvas.toDataURL();
@@ -618,6 +654,7 @@ function frame(now) {
     dt = Math.min(0.06, real);
   last = now;
   if (document.hidden || ui.paused || (ui.titleOpen && ready)) {
+    frames=elapsed=lateFrames=0;
     requestAnimationFrame(frame);
     return;
   }
@@ -641,7 +678,7 @@ function frame(now) {
   ui.everestUnlocked=ropeUnlocked(campaign.state);
   world.alpineTrek=inTrekRegion(player.x,player.z);
   if(!world.alpineTrek||state.moving||ui.cinematic||ui.chore||ui.aim)panoramaMode=0;
-  if(trekLoading){const nearby=[...world.map.keys()].filter(id=>{const [x,z]=id.split(",").map(Number);return Math.abs(x-Math.floor(player.x/160))<=1&&Math.abs(z-Math.floor(player.z/160))<=1;});if((nearby.length>=8&&performance.now()-trekLoadTime>600)||performance.now()-trekLoadTime>18000){trekLoading=false;ui.cinematic=false;$("trek-loading").hidden=true;savePosition(true);show();}}
+  if(trekLoading){const nearby=[...world.map.keys()].filter(id=>{const [x,z]=id.split(",").map(Number);return Math.abs(x-Math.floor(player.x/160))<=1&&Math.abs(z-Math.floor(player.z/160))<=1;});if((nearby.length>=8&&performance.now()-trekLoadTime>600)||performance.now()-trekLoadTime>18000){trekLoading=false;ui.cinematic=false;$("trek-loading").hidden=true;savePosition(true);show();if(khumbuArrival){khumbuArrival=false;director.start(chapterScene(missions.find(m=>m.id==="khumbu"),14,missions.length));}}}
   if(!ui.titleOpen&&!ui.menuReplay&&!reviewMode&&!ui.cinematic&&ready){checkpointTime+=dt;if(checkpointTime>4){checkpointTime=0;savePosition()}}
   npcVoice.update(real,player,!!(ui.cinematic||ui.photo||ui.aim||ui.boat.aboard||ui.paused||ui.titleOpen||ui.awaitingIntro),state.az);
   if(queuedScene&&!npcVoice.active&&!ui.cinematic&&!ui.titleOpen&&!ui.awaitingIntro){const next=queuedScene;queuedScene=null;director.start(next);}
@@ -690,6 +727,7 @@ function frame(now) {
   world.storyPack=!world.alpineTrek&&story.stage===4;ui.patchBoat=!world.alpineTrek&&story.step==="repair";
   if(!world.alpineTrek&&!test&&!reviewCharacter&&!ui.menuReplay){
     const pinHour=restedStage!==story.stage;
+    if(story.stage===0&&$("weather").selectedIndex===0)target=.55;
     if(story.stage===4){if(pinHour)hour=17.85;target=.65}
     if(story.stage===5)target=.86;
     if(story.stage===9){target=1;if(pinHour)hour=18.5}
@@ -697,7 +735,11 @@ function frame(now) {
     if(story.step==="escort"&&ui.chore?.kind!=="bed"&&hour>=18){controller.reset(-72,-48);ui.restartEscort=true;hour=7;}
     if(story.stage===11){if(pinHour)hour=16.4;target=.08}
   }
-  const refreshShadows=!!test || !ready || shadowFrame++ % ([4,3,3,2][q]+governor.level*(q===3?2:1)) === 0;
+  // Refresh the cached cascades at 20–30Hz during normal motion, slower for idle scenes.
+  // This keeps the actual PCSS quality without duplicating the landscape every other frame.
+  const shadowMotion=state.moving||state.freeLook||ui.aim||boat.aboard||ui.cinematic||!!ui.chore;
+  const shadowInterval=(q===3?(shadowMotion?3:4):[4,3,3][q])+governor.level*(q===3?1:1);
+  const refreshShadows=!!test||!ready||ui.photo||shadowFrame++%shadowInterval===0;
   let { day, weather } = sky.update(
     hour,
     target,
@@ -726,8 +768,9 @@ function frame(now) {
   }
   $("hud").classList.toggle("on-rope",!!ui.chore?.climb);
   atmosphereState.weather = Math.max(weather,ascent.storm);
+  atmosphereState.groundLevel=player.y;atmosphereState.alpine=world.alpineTrek;atmosphereState.time=clock.value;
   atmosphereState.renderScale=postEnabled?Math.min(1,scale/outputScale()):1;
-  atmosphereState.load=governor.level;
+  atmosphereState.load=ui.photo?0:governor.level;
   atmosphereState.under = camera.position.y < waterLevel(camera.position.x, camera.position.z);
   wildlife(player, ui.photo ? 0 : dt, day);
   water(player.x, player.z, day, hero, state, boat,governor.level);
@@ -737,17 +780,21 @@ function frame(now) {
       "W / S   Row both     ·     A / D   Steer with oars     ·     E   Leave boat";
   else if (boat.canBoard(player)) $("prompt").textContent = ui.patchBoat?"Y   Patch rowboat":"E   Board rowboat";
   if(!ui.titleOpen&&!ui.menuReplay)survival(ui.photo ? 0 : dt, state, day,weather);
+
   if(ui.chore?.climb){hero.setVisualGrip?.("l",.82);hero.setVisualGrip?.("r",.98);}
   if(ready&&!reviewMode&&!ui.titleOpen&&!ui.menuReplay)updateMission(dt,state);
   legend.update(player,ui.cinematic||ui.photo||ui.titleOpen?0:travel,!ui.cinematic&&!ui.titleOpen&&!ui.photo&&(!ui.chore||ui.chore.climb)&&!mapOpen&&!ui.aim,!!ui.chore?.climb,guideUnlocked(campaign.state),campaign.state.step==='summitDescent');
   updateSummitCase(player,campaign.state.step==="summitClue");
   gokyoUpdate(player);cairnsUpdate(player);
-  if(!test&&!reviewCharacter)valleyUpdate(ui.photo?0:dt,player,campaign.state,campaign.objective(player,boat,ui.campInfo()),weather,hour);
+  if(!test&&!reviewCharacter)valleyUpdate(ui.photo?0:dt,player,campaign.state,campaign.objective(player,boat,ui.campInfo()),weather,hour,state.az);
+  canvas.dataset.repairWorkers=[...world.floodRepairs.active].join(",");
+  canvas.dataset.shrineSleeping=shrineDiagnostics.filter(v=>v.actor?.userData.sleeping).map(v=>v.name).join(",");
+  if(!ui.photo&&recoverBag.update(dt,campaign.state.step))campaign.act("KeyY");
   if(ui.nearbyNpc){canvas.dataset.npcIntent=ui.nearbyNpc.name+":"+ui.nearbyNpc.goal;canvas.dataset.npcVisits=String(ui.nearbyNpc.visits)}else{delete canvas.dataset.npcIntent;delete canvas.dataset.npcVisits;}
   if(!ui.cinematic&&!ui.photo&&!ui.boat.aboard){
     const quest=campaign.objective(player,boat,ui.campInfo()).interaction;
     const deal=ui.chore?.exchange?ui.chore:null;
-    const prompt=deal?((deal.started?(deal.t>1.22&&deal.price?"Passing payment":"Exchanging goods"):"Approaching")+" · "+deal.npc.name+(deal.paid?"":" · X Cancel")):ui.homeHint||ui.craftHint||(!ui.chore&&!ui.aim?quest:"")||[ui.cropHint,ui.woodWaterHint,ui.bridgeHint,ui.doorHint,ui.farmHint,ui.chore?"":ui.talkPrompt].filter(Boolean).join("   ·   ");
+    const prompt=ui.satchelHint|| (deal?((deal.started?(deal.t>1.22&&deal.price?"Passing payment":"Exchanging goods"):"Approaching")+" · "+deal.npc.name+(deal.paid?"":" · X Cancel")):ui.homeHint||ui.craftHint||(!ui.chore&&!ui.aim?quest:"")||[ui.cropHint,ui.woodWaterHint,ui.bridgeHint,ui.doorHint,ui.farmHint,ui.chore?"":ui.talkPrompt].filter(Boolean).join("   ·   "));
     if(inTrekRegion(player.x,player.z)&&!storyComplete()&&currentObjective().interaction)$("prompt").textContent=currentObjective().interaction;
     else if(ui.chore?.climb)$("prompt").textContent="";
     else if(world.alpineTrek&&!storyComplete())$("prompt").textContent=ropeUnlocked(campaign.state)?"8 Clip in • W Ascend • S Descend • I Map":"Follow the mission marker • I Map";
@@ -765,9 +812,14 @@ function frame(now) {
     return;
   }
   if (!test) renderer.shadowMap.needsUpdate = !ready || refreshShadows;
+  const exitFx=emerge.tick(ui.photo?0:dt,state,player,boat.aboard||ui.cinematic||ui.titleOpen||ui.chore||ui.recovery||ui.aim||ui.equip>.03||ui.handsBusy||coat.brushing||ui.combat?.threat);
+  const reaction=listenToForest.update(ui.photo?0:dt,ui.cinematic||ui.titleOpen||ui.aim||ui.chore||ui.recovery||ui.handsBusy||ui.equip>.03||state.swim||boat.aboard||coat.brushing||exitFx.wipe||exitFx.nod||ui.combat?.threat);
+  const subtitle=$("puja-line");
+  const pujaText=ui.pujaLine&&!ui.cinematic&&!ui.npcSpeech?.speaker&&!ui.chore?ui.pujaLine:"";
+  if(subtitle.textContent!==pujaText)subtitle.textContent=pujaText;
   const strain=characterCondition.update(ui.photo?0:dt,{alpine:world.alpineTrek,weather:world.alpineTrek?Math.min(1,world.snowRate+.4*world.gust):weather,day,altitude:player.y,oxygen:world.alpineTrek?ascent.oxygen:100,stamina:ui.stamina,moving:state.moving,fast:state.fast,swim:state.swim,rowing:boat.aboard,aim:ui.aim,climbing:!!ui.chore?.climb,cinematic:ui.cinematic,sleep:ui.chore?.kind==="bed",sheltered:shelteredByRoof(world,player.x,player.y,player.z)});
   canvas.dataset.cold=strain.cold.toFixed(3);canvas.dataset.fatigue=strain.fatigue.toFixed(3);canvas.dataset.shiver=strain.shiver.toFixed(3);canvas.dataset.snowDepth=(world.snowDepth||0).toFixed(3);
-  hero.visual?.face?.update(ui.photo?0:dt,{...strain,breathPhase:hero.visual?.breathing?.phase,sleep:ui.chore?.kind==='bed'?T.MathUtils.smoothstep(ui.chore.t,5.74,6.35):0,moving:state.moving,fast:state.fast,swim:state.swim,rowing:boat.aboard,aim:ui.aim,threat:ui.combat?.threat,health:ui.combat?.health,hit:(ui.combat?.flash||0)/.44,cinematic:ui.cinematic,relief:toastTime>0,speech:ui.cinematicSpeech?.speaker==="Kiran"?ui.cinematicSpeech.amount:0});
+  hero.visual?.face?.update(ui.photo?0:dt,{...strain,wipeBlink:Math.max(exitFx.blink,reaction.blink),breathPhase:hero.visual?.breathing?.phase,sleep:ui.chore?.kind==='bed'?T.MathUtils.smoothstep(ui.chore.t,5.74,6.35):0,moving:state.moving,fast:state.fast,swim:state.swim,rowing:boat.aboard,aim:ui.aim,threat:ui.combat?.threat||reaction.fear>.08,health:ui.combat?.health,hit:(ui.combat?.flash||0)/.44,cinematic:ui.cinematic,relief:toastTime>0,speech:ui.cinematicSpeech?.speaker==="Kiran"?ui.cinematicSpeech.amount:reaction.recoil*.45});
   hero.visual?.breathing?.update(ui.photo?0:dt,{...strain,moving:state.moving,fast:state.fast,swim:state.swim,rowing:boat.aboard,aim:ui.aim,threat:ui.combat?.threat,hit:(ui.combat?.flash||0)/.44});
   if(reviewCharacter&&hero.visual?.face){canvas.dataset.expression=hero.visual.face.expression;canvas.dataset.blink=hero.visual.face.blink.toFixed(3);canvas.dataset.breath=hero.visual.breathing.chest.toFixed(3);canvas.dataset.breathRate=hero.visual.breathing.rate.toFixed(3);canvas.dataset.jumpPhase=ui.jumpPhase||"ground";}
   coat.update(ui.photo?0:dt,world.snowRate,world.alpineTrek&&!ui.aim&&!ui.cinematic&&!ui.titleOpen&&!world.haul&&!world.slide&&!state.swim&&!(ui.equip>.03)&&(!ui.chore||ui.chore.climb));
@@ -777,10 +829,20 @@ function frame(now) {
   canvas.dataset.avalanche=world.slide?.message||'';
   canvas.dataset.rescue=world.haul?"hauling":"";
   if(coat.brushing&&ui.chore?.climb)ascent.axe.visible=false;
+  ui.food?.pose();
+  ui.hearth?.pose();
   hero.syncVisual?.();
-  const roofRain=weatherEffects(player,state,weather,ui.photo?0:dt,boat.aboard);
+  ui.hearth?.palms();
+  emerge.pose();
+  listenToForest.pose();
+  const roofRain=weatherEffects(player,state,weather,ui.photo?0:dt,boat.aboard,false,exitFx);
+  const particles=environmentParticles.tick(player,state,ui.photo?0:dt,{weather,day,cold:strain.cold,active:ready&&!ui.titleOpen&&!ui.cinematic&&!ui.paused,boat:boat.aboard,load:governor.level,sleep:ui.chore?.kind==="bed",climb:!!ui.chore?.climb});
+  canvas.dataset.environmentParticles=String(environmentParticles.pool.count);canvas.dataset.particleDust=String(particles[0]);canvas.dataset.particleSnow=String(particles[1]);canvas.dataset.particleSplash=String(particles[2]);canvas.dataset.particleLeaves=String(particles[3]);canvas.dataset.particlePollen=String(particles[4]);canvas.dataset.particleBreath=String(particles[5]);
+  playerHair(ui.photo?0:dt,{flick:exitFx.flick,soak:roofRain.hairSoak,covered:roofRain.covered,gust:world.gust,resting:state.swim||ui.chore?.kind==="bed"});
+  outfit(ui.photo?0:dt,{wet:roofRain.soak,covered:roofRain.covered,gust:world.gust,resting:state.swim||ui.chore?.kind==="bed"});
   canvas.dataset.roofSheltered=String(roofRain.covered);canvas.dataset.rainParticles=String(roofRain.visibleRain);canvas.dataset.nearbyRoofs=String(roofRain.roofCount);
   const finishWarmup = !ready && world.warmFire?.();
+  localLights.sync(camera);
   render();
   if(finishWarmup) finishWarmup();
   test?.(now);
@@ -802,12 +864,14 @@ function frame(now) {
     show();
   }
   frames++;
+  if(real>.034)lateFrames++;
   elapsed += real;
   if (elapsed >= 1) {
     fps = Math.round(frames / elapsed);
-    frames = elapsed = 0;
-    if (!test && ready && !ui.photo) governor.sample(fps);
-    if (!test && ready && !ui.photo && resolution.sample(fps)) {
+    const lateFraction=lateFrames/Math.max(1,frames);
+    frames=elapsed=lateFrames=0;
+    if (!test && ready && !ui.photo) governor.sample(fps,lateFraction);
+    if (!test && ready && !ui.photo && resolution.sample(fps,lateFraction)) {
       scale=resolution.scale; resizePending=true;
     }
   }

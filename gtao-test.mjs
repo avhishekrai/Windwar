@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import * as T from "three";
+import {gtaoFragment,gtaoDenoiseFragment,gtaoUpsampleGLSL,createGTAO} from "./src/gtao.js";
+import {pipeline} from "./src/post.js";
+for(const q of [2,3]){
+ const s=gtaoFragment(q);
+ assert.match(s,/reconstructPosition/);assert.match(s,/reconstructNormal/);
+ assert.match(s,/negativeHorizon/);assert.match(s,/positiveHorizon/);
+ assert.match(s,/integrateArc\(hMinus,angle\)/);
+ assert.match(s,/visibility\/max\(.001,normalization\)/);
+}
+assert.match(gtaoDenoiseFragment,/dot\(n,decodeOct\(s.ba\)\)/);
+assert.match(gtaoUpsampleGLSL,/abs\(s.g-d\)/);
+const camera=new T.PerspectiveCamera(56,16/9,.075,4200);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+const scene=new T.Scene(),sun=new T.Vector3(0,.18,-.9).normalize(),renders=[];
+let target=null;
+const renderer={extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(1600,900),getRenderTarget:()=>target,setRenderTarget:t=>target=t,render:obj=>renders.push({obj,material:obj.material,target})};
+const state={weather:0,under:false,renderScale:1,load:0};
+const draw=pipeline(renderer,scene,camera,3,sun,state);
+draw();assert.equal(renders.length,8);assert.equal(renders[0].target.width,1600);
+assert.equal(renders[1].target.width,800);assert.equal(renders[1].target.height,450);
+assert.equal(renders[2].target.width,800);assert.equal(renders[2].material.uniforms.aoInput.value,renders[1].target.texture);
+assert.equal(renders.at(-1).material.uniforms.gtaoMap.value,renders[2].target.texture);
+assert.match(renders.at(-1).material.fragmentShader,/gtaoVisibility/);
+assert.doesNotMatch(renders.at(-1).material.fragmentShader,/float aoSteps/);
+renders.length=0;state.load=2;state.renderScale=.75;state.under=true;draw();
+assert.equal(renders[1].target.width,400);assert.equal(renders[1].target.height,225);
+assert.equal(renders[1].material.uniforms.budget.value,2);
+assert.ok(renders.at(-1).material.uniforms.aoStrength.value<.4);
+console.log("GTAO horizon integration, actual pass order, normal/depth-aware denoise and upsample, adaptive resolution and underwater fade verified.");

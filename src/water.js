@@ -1,6 +1,10 @@
 import * as T from "three";
+import {whiteveil,impactGLSL} from "./waterfallImpact.js";
+import {impactSpray} from "./impactSpray.js";
 import { Water } from "three/addons/objects/Water.js";
+import {createPlanarReflection,reflectionGLSL} from "./planarReflection.js";
 import { flowMap } from "./renderMaps.js";
+import {createWorldFlow,worldFlowGLSL} from "./worldFlow.js";
 import { incrementalDepth } from "./performance.js";
 import { createBoatWake, waterGrid } from "./boatWake.js";
 import { grain, player, clock, wetness, rainStrength } from "./material.js";
@@ -8,11 +12,11 @@ import { createSierraSurface,sierraUniforms,sierraCommonGLSL,sierraSlopeGLSL,cle
 export function waters(scene, sun, q, world, renderer) {
   const surface=createSierraSurface(renderer,q,world,sun);
   world.waterSurface=surface;
-  const res = [128, 320, 384, 512][q];
+  // Water supplies its shader, while the dedicated planar renderer owns the mirror target.
   const wakeFx = createBoatWake(q === 0 ? 16 : 28, q === 0 ? 60 : 120);
   const water = new Water(waterGrid(5200,[96,112,128,144][q]), {
-    textureWidth: res,
-    textureHeight: res,
+    textureWidth: 1,
+    textureHeight: 1,
     waterNormals: grain(true),
     sunDirection: sun,
     waterColor: 0x127080,
@@ -23,6 +27,13 @@ export function waters(scene, sun, q, world, renderer) {
   });
   water.rotation.x = -Math.PI / 2;
   const m = water.material;
+  const planar=createPlanarReflection(q,water,renderer,scene);
+  world.planarReflection=planar;
+  m.uniforms.mirrorSampler.value=planar.target.texture;
+  m.uniforms.textureMatrix.value=planar.textureMatrix;
+  m.uniforms.eye.value=planar.eye;
+  m.uniforms.planarTexel={value:planar.texel};
+  m.uniforms.planarValid={value:0};
   Object.assign(m.uniforms,sierraUniforms);
   const N = 192,
     depths = new Uint8Array(N * N),
@@ -33,14 +44,18 @@ export function waters(scene, sun, q, world, renderer) {
   const sampleHeight = (x,z) => world.heightAt(x,z);
   m.uniforms.bottom = { value: depth };
   m.uniforms.flowMap = { value: flowMap() };
+  const currentField=createWorldFlow();world.flowField=currentField;
+  m.uniforms.worldFlow={value:currentField.texture};m.uniforms.worldFlowReady={value:0};
   m.uniforms.origin = { value: origin };
+  m.uniforms.fallsOrigin={value:whiteveil};
+  m.uniforms.fallsGrain={value:grain()};
   m.uniforms.time = clock;
   m.uniforms.hiker = player;
   m.uniforms.hull = { value: new T.Vector4() };
   m.uniforms.rowSpeed = { value: 0 };
   m.uniforms.rowDirection = { value: 1 };
   m.uniforms.boatRipples = { value: wakeFx.ripples };
-  m.defines = { ...(m.defines || {}), BOAT_RIPPLES: wakeFx.ripples.length, ...(surface.economy?{SIERRA_ECONOMY:1}:{}) };
+  m.defines = { ...(m.defines || {}), BOAT_RIPPLES: wakeFx.ripples.length, PLANAR_SOFT_FILTER:q>=2?1:0, ...(surface.economy?{SIERRA_ECONOMY:1}:{}) };
   const entries = [new T.Vector3(0, 0, -30), new T.Vector3(0, 0, -30)];
   m.uniforms.entries = { value: entries };
   m.uniforms.swimming = { value: 0 };
@@ -74,21 +89,23 @@ mirrorCoord=modelMatrix*vec4(wave,1.);`,
       "modelViewMatrix * vec4( wave",
     );
   m.fragmentShader =
-    "uniform sampler2D flowMap;uniform vec4 hull;uniform float rowDirection;uniform vec4 boatRipples[BOAT_RIPPLES];uniform float rowSpeed;uniform float swimming;uniform vec2 heading;uniform vec3 entries[2];uniform sampler2D bottom;uniform vec2 origin;uniform vec3 hiker;uniform float rainfall,rainImpact;\n" +
-    sierraCommonGLSL+sierraSlopeGLSL+clearWaterGLSL+
+    "uniform vec2 fallsOrigin;uniform sampler2D fallsGrain;uniform sampler2D flowMap;uniform vec4 hull;uniform float rowDirection;uniform vec4 boatRipples[BOAT_RIPPLES];uniform float rowSpeed;uniform float swimming;uniform vec2 heading;uniform vec3 entries[2];uniform sampler2D bottom;uniform vec2 origin;uniform vec3 hiker;uniform float rainfall,rainImpact;\n" +
+    sierraCommonGLSL+sierraSlopeGLSL+clearWaterGLSL+reflectionGLSL+worldFlowGLSL+
     m.fragmentShader
       .replace(/vec4 getNoise\( vec2 uv \) \{[\s\S]*?\n\s*\}/, "vec4 getNoise(vec2 uv){return texture2D(normalSampler,uv/106.+time*vec2(.023,.017))*2.-1.;}")
-      .replace("vec4 noise = getNoise( worldPosition.xz * size );", `vec3 flowData=texture2D(flowMap,worldPosition.xz/76.).rgb;
-vec2 current=(flowData.rg*2.-1.)*23.;
+      .replace("vec4 noise = getNoise( worldPosition.xz * size );", `vec2 opticalUV=(worldPosition.xz-origin)/192.+.5;
+float opticalEdge=max(abs(opticalUV.x-.5),abs(opticalUV.y-.5));
+float opticalColumn=mix(texture2D(bottom,opticalUV).r,1.,smoothstep(.41,.5,opticalEdge));
+vec4 flowData=sampleWorldCurrent(worldPosition.xz,opticalUV,opticalColumn);
+vec2 velocity=(flowData.rg*2.-1.)*maximumFlow;
+vec2 advection=velocity/.17;
+vec2 current=advection*size;
 float phase=fract(time*.17+flowData.b);
 float phaseB=fract(phase+.5);
 vec2 pos=worldPosition.xz*size;
 float blend=abs(phase*2.-1.);
 vec4 noise=mix(getNoise(pos-current*phase),getNoise(pos-current*phaseB),blend);
-vec2 opticalUV=(worldPosition.xz-origin)/192.+.5;
-float opticalEdge=max(abs(opticalUV.x-.5),abs(opticalUV.y-.5));
-float opticalColumn=mix(texture2D(bottom,opticalUV).r,1.,smoothstep(.41,.5,opticalEdge));
-vec2 spectrumSlope=sierraNormalSlope(worldPosition.xz,current,opticalColumn,distance(eye,worldPosition.xyz));`)
+vec2 spectrumSlope=sierraNormalSlope(worldPosition.xz,advection,phase,phaseB,blend,opticalColumn,distance(eye,worldPosition.xyz));`)
       .replace("vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );",
         "vec3 surfaceNormal = normalize(vec3(spectrumSlope.x+.09*noise.x,1.,spectrumSlope.y+.09*noise.y));")
       .replace(
@@ -165,10 +182,12 @@ if(rainImpact>.005 && radius<32.){
  rippleTone+=pulse*rainImpact*.026;
  }
 }
+${impactGLSL}
 surfaceNormal.xz*=.92+rainfall*.45;
 surfaceNormal=normalize(surfaceNormal);
 vec3 worldToEye`,
       )
+      .replace("vec3 reflectionSample = vec3( texture2D( mirrorSampler, mirrorCoord.xy / mirrorCoord.w + distortion ) );","vec3 reflectionSample=samplePlanarReflection(mirrorSampler,mirrorCoord,normalTilt,invDistance,rainfall,sunColor.r);")
       .replace(
         "vec3 outgoingLight = albedo;",
         `float column=opticalColumn;
@@ -186,12 +205,17 @@ vec3 outgoingLight=mix(tint*(.34+.80*sunColor.r),reflectionSample,reflectionWeig
 outgoingLight+=foam*.13+wake*.14+max(0.,churn)*vec3(.49,.68,.74);
 outgoingLight*=1.+clamp(rippleTone,-.18,.26);
 opticalAlpha=max(opticalAlpha,clamp(boatFoam*.55+foam*.14,0.,.75));
-outgoingLight=mix(outgoingLight,vec3(.68,.83,.90)*(.65+.35*sunColor.r),clamp(boatFoam*.53,0.,.56));`,
+outgoingLight=mix(outgoingLight,vec3(.68,.83,.90)*(.65+.35*sunColor.r),clamp(boatFoam*.53,0.,.56));
+vec3 frothLight=vec3(.72,.88,.94)*(.11+.92*sunColor.r);
+outgoingLight=mix(outgoingLight,frothLight,whitewater);
+opticalAlpha=max(opticalAlpha,whitewater);`,
       );
-  const reflect = water.onBeforeRender;
-  let frame = 0, loadLevel=0;
-  water.onBeforeRender = function (...args) {
-    if (frame++ % ([6, 4, 3, 3][q]+loadLevel) === 0) reflect.apply(this, args);
+  water.onBeforeRender=function(renderer,scene,camera){
+    planar.render(camera);
+    m.uniforms.planarValid.value=Number(planar.valid);
+    renderer.domElement.dataset.planarReflection=planar.valid?"active":"inactive";
+    renderer.domElement.dataset.planarSize=planar.target.width+"x"+planar.target.height;
+    renderer.domElement.dataset.planarUpdates=String(planar.updates);
   };
   m.fragmentShader = m.fragmentShader.replace(
     "vec4( outgoingLight, alpha )",
@@ -208,26 +232,10 @@ outgoingLight=mix(outgoingLight,vec3(.68,.83,.90)*(.65+.35*sunColor.r),clamp(boa
   };
   const paddleSplash=new T.Points(splashGeometry,splashMaterial);
   paddleSplash.frustumCulled=false;paddleSplash.renderOrder=3;scene.add(paddleSplash);
-  const mist = new T.BufferGeometry(),
-    points = new Float32Array(750 * 3);
-  mist.setAttribute("position", new T.BufferAttribute(points, 3));
-  const spray = new T.Points(
-    mist,
-    new T.PointsMaterial({
-      size: 1.9,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    }),
-  );
-  spray.frustumCulled = false;
-  const mistX = Float32Array.from({length:750},(_,i)=>Math.sin(i*87));
-  const mistZ = Float32Array.from({length:750},(_,i)=>Math.sin(i*12));
-  scene.add(spray);
   const fall = new T.Mesh(
     new T.PlaneGeometry(18, 60, 32, 32),
     new T.ShaderMaterial({
-      uniforms: { time: clock, light: { value: 1 }, map: { value: grain() } },
+      uniforms: { time: clock, light: { value: 1 }, map: m.uniforms.fallsGrain },
       transparent: true,
       side: T.DoubleSide,
       vertexShader: `varying vec2 v;void main(){v=uv;vec3 p=position;p.z-=pow(v.y,5.)*18.;p.x*=1.25-v.y*.49;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
@@ -236,8 +244,10 @@ void main(){float f=texture2D(map,vec2(v.x*2.,v.y*.58+time*.21)).r;
 gl_FragColor=vec4(vec3(.63,.72,.75)*(.71+f)*light,(1.-smoothstep(.27,.5,abs(v.x-.5)))*smoothstep(.19,.56,f));}`,
     }),
   );
-  fall.position.set(-155, 25, -295);
+  fall.position.set(whiteveil.x,25,whiteveil.y);
   scene.add(fall);
+  const spray=impactSpray(clock,fall.material.uniforms.light,fall.material.uniforms.map.value,q);
+  scene.add(spray);
   const stream = fall.clone();
   stream.geometry = new T.PlaneGeometry(13, 93, 10, 48);
   stream.material = fall.material.clone();
@@ -254,7 +264,7 @@ gl_FragColor=vec4(vec3(.63,.72,.75)*(.71+f)*light,(1.-smoothstep(.27,.5,abs(v.x-
   stream.position.set(-155, 58.15, -358.5);
   scene.add(stream);
   return (x, z, day, hero, state, boat, load = 0) => {
-    loadLevel=load;
+    planar.load=load;planar.active=!!state.swim||!!boat.aboard||Math.abs(boat.speed())>.12;
     m.uniforms.hull.value.set(
       boat.root.position.x,
       boat.root.position.z,
@@ -287,21 +297,16 @@ gl_FragColor=vec4(vec3(.63,.72,.75)*(.71+f)*light,(1.-smoothstep(.27,.5,abs(v.x-
     }
     if (world.map.size >= 25) updateDepth(x,z,origin,sampleHeight,(nx,nz,data)=>{
       origin.set(nx,nz); depths.set(data); depth.needsUpdate=true;
+      currentField.publish(data,N,nx,nz);m.uniforms.worldFlowReady.value=1;
     });
     water.position.set(x, 0, z);
+    if(currentField.ready){const v=currentField.sample(x,z);renderer.domElement.dataset.flowMap="world";renderer.domElement.dataset.flowSpeed=Math.hypot(...v).toFixed(3);renderer.domElement.dataset.flowUpdates=String(currentField.updates);}
     m.uniforms.sunDirection.value.copy(sun);
     surface.update(clock.value,wetness.value,day);
     m.uniforms.sunColor.value.setScalar(day * 0.86 + 0.07);
     fall.material.uniforms.light.value = stream.material.uniforms.light.value =
       0.12 + 0.88 * day;
     spray.visible = (x + 155) ** 2 + (z + 294) ** 2 < 500 ** 2;
-    if (spray.visible) for (let i = 0; i < 750; i++) {
-      let t = (clock.value * 0.53 + i * 0.387) % 1;
-      points[i * 3] = -155 + mistX[i] * (7 + t * 7);
-      points[i * 3 + 1] = t * 9;
-      points[i * 3 + 2] = -294 + mistZ[i] * 6 + t * 9;
-    }
-    if (spray.visible) mist.attributes.position.needsUpdate = true;
-    spray.material.opacity = 0.14 * day;
+
   };
 }

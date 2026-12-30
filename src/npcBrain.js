@@ -64,11 +64,11 @@ export function meetNeighbor(b,other){
 export function observeBrain(b,dt,c){
  if(!(dt>0))return;
  b.elapsed+=dt;b.think-=dt;b.seenPlayer+=dt;
- const work=c.work||"idle",awake=work!=="sleep";
+ const work=c.work||"idle",awake=work!=="sleep"&&work!=="doze";
  b.hunger=clamp(b.hunger+dt*(.00135+b.profile.diligence*.0007));
  b.fatigue=clamp(b.fatigue+dt*(awake?(work==="carry"||work==="feed"?.0021:.0012):-.019));
  b.social=clamp(b.social+dt*.00125*b.profile.sociability);
- if(work==="sit"||b.goal==="rest"&&work==="idle")b.fatigue=clamp(b.fatigue-dt*.011);
+ if(work==="sit"||work==="doze"||b.goal==="rest"&&work==="idle")b.fatigue=clamp(b.fatigue-dt*.011);
  if(work==="talk"||work==="social"||work==="play"||work==="help")b.social=clamp(b.social-dt*.025);
  if(work==="eat"){b.hunger=clamp(b.hunger-dt*.085);b.mealTime+=dt}
  else if(work==="cook"){b.mealTime+=dt;if(b.mealTime>=7)b.hunger=clamp(b.hunger-dt*.045)}
@@ -94,7 +94,7 @@ export function observeBrain(b,dt,c){
   set("help","Count or sort small baskets");return;
  }
  if(b.danger){set("flee",b.danger.kind);return;}
- if(c.hour<5.5+b.profile.offset*.3||c.hour>=19.6+b.profile.offset*.3){set("sleep","Nightfall");return;}
+ if(c.hour<5.5+b.profile.offset*.3||c.hour>=(c.earlyNight?18:19.6)+b.profile.offset*.3){set("sleep","Nightfall");return;}
  if(c.weather>.8+(1-b.profile.caution)*.08){set("shelter","Heavy rain");return;}
  if(c.quest&&c.playerDistance<4){set("quest","A task for Kiran");return;}
  if(c.worship&&b.hunger<.73&&b.fatigue<.70&&(c.hour<9.7||c.hour>15.2||b.social>.58)){set("worship","Personal devotional routine");return;}
@@ -108,7 +108,7 @@ export function observeBrain(b,dt,c){
  set(best[0],best[2]);if(b.goal==="social")b.partner=c.partner;else b.partner=null;
 }
 export function finishWork(b,dt,action){
- if(!["sweep","carry","feed","cook","eat","social","sit","prayer","play","help"].includes(action))return;
+ if(!["sweep","carry","feed","cook","eat","social","sit","prayer","play","help","repair"].includes(action))return;
  b.workTime+=dt;
  const duration=action==="feed"?4:6+b.profile.diligence*2;
  if(b.workTime>=duration){

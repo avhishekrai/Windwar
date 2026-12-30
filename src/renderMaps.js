@@ -1,5 +1,5 @@
 import * as T from "three";
-import {noise} from "./land.js";
+import {noise,mix,smooth} from "./land.js";
 
 // A seamless RG vector map: direction in R/G, local phase in B.
 export function flowMap(size = 64) {
@@ -27,7 +27,11 @@ export function displacementMap(size = 128) {
   const data=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
     const u=x/size*12, v=y/size*12;
-    const h=T.MathUtils.clamp(.5+noise(u,v,2.4)*.56+noise(u,v,.56)*.18,0,1);
+    // Blend both sides of the procedural map so wrapped UVs do not split a rock.
+    const a=smooth(0,12,u), b=smooth(0,12,v);
+    const sample=(scale)=>mix(mix(noise(u,v,scale),noise(u-12,v,scale),a),mix(noise(u,v-12,scale),noise(u-12,v-12,scale),a),b);
+    const pole=smooth(0,.7,v)*smooth(12,11.3,v);
+    const h=T.MathUtils.clamp(.5+(sample(2.4)*.72+sample(.56)*.24)*pole,0,1);
     const k=(y*size+x)*4, c=Math.round(255*h);
     data.set([c,c,c,255],k);
   }

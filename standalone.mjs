@@ -52,7 +52,7 @@ for(const name of ["farm-cow.glb","farm-goat.glb","farm-chickens.glb"]){
  source=source.replaceAll("/"+name,()=>modelURI(bytes));
 }
 // The Old Quarter now uses original procedural architecture; no external city GLB.
-for(const [path,type] of [["/nims.glb",null],["/nims.jpg","image/jpeg"],["/nims-quote.mp3","audio/mpeg"],...Array.from({length:14},(_,i)=>["/nims-story-"+i+".m4a","audio/mp4"])]){
+for(const [path,type] of [["/nims.glb",null],["/nims.jpg","image/jpeg"],["/nims-quote.mp3","audio/mpeg"]]){
   assert.ok(source.includes(path));
   const bytes=readFileSync("dist"+path);
   source=source.replaceAll(path,()=>type?"data:"+type+";base64,"+bytes.toString("base64"):modelURI(bytes));
@@ -111,6 +111,12 @@ assert.ok(mainCharacter.equals(readFileSync("public/main-character.bin")));
 assert.ok(source.includes("/main-character.bin"));
 source=source.replaceAll("/main-character.bin",()=>modelURI(mainCharacter));
 for(const name of ["main-character-body.jpg","main-character-head.jpg","kirat-faces.jpg","himalaya.jpg"]){const asset=readFileSync("dist/"+name);assert.ok(asset.equals(readFileSync("public/"+name)));assert.ok(source.includes("/"+name));source=source.replaceAll("/"+name,()=>"data:image/jpeg;base64,"+asset.toString("base64"));}
+for(const file of ["419771.ogg","419772.ogg","419773.ogg","bells.ogg"]){
+  const path="/forest-audio/"+file,clip=readFileSync("dist"+path);
+  assert.ok(source.includes(path)&&clip.equals(readFileSync("public"+path))&&clip.toString("ascii",0,4)==="OggS");
+  source=source.replaceAll(path,()=>"data:audio/ogg;base64,"+clip.toString("base64"));
+}
+console.log("Verified and embedded four forest percussion recordings");
 const wildlifeAudio=JSON.parse(readFileSync("wildlife-audio.json","utf8"));
 for(const {file,sha256} of wildlifeAudio){
  const asset=readFileSync("dist/wildlife-audio/"+file);
@@ -134,7 +140,7 @@ if(existsSync("intro-media.json")){
   assert.ok(!source.includes(path),file+" was not embedded as a literal URL");
  }
  source="const __windwardOpeningAudioData="+JSON.stringify(urls)+";\n"+source;
- console.log("Verified and embedded "+intro.length+" opening chapter audio files without duplicate payloads");
+ console.log("Verified and embedded "+intro.length+" campaign audio files without duplicate payloads");
 }
 
 // The NPC dialogue sprite and caption/timing manifest also work offline.

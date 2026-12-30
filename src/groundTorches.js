@@ -43,7 +43,7 @@ export function groundTorches(world, stick, hot) {
     a.body.visible = a.fire.visible = a.live = true;
     a.cold=cold;
     a.fire.visible=!cold;
-    a.wick.emissiveIntensity=cold?0:.84;
+    a.wick.emissiveIntensity=cold?0:2.45;
     a.body.position.copy(stick.position);
     a.body.quaternion.copy(stick.quaternion);
     a.dir.copy(up).applyQuaternion(stick.quaternion);
@@ -152,7 +152,7 @@ export function groundTorches(world, stick, hot) {
         a.seeded = true;
       }
       a.fire.scale.setScalar((a.hit ? .33 : .26) * Math.sqrt(heat));
-      a.wick.emissiveIntensity = .84 * heat;
+      a.wick.emissiveIntensity = 2.45 * heat;
       a.effect.update(a.age, true);
       const distance = a.fire.position.distanceToSquared(player);
       if (distance < nearest) {

@@ -12,7 +12,8 @@ import {
   noise,
   trail,
 } from "./land.js";
-self.onmessage = ({ data: { i, j, l, id } }) => {
+import {displaceHeightField} from "./terrainDisplacement.js";
+self.onmessage = ({ data: { i, j, l, id, q=1 } }) => {
   const n = 128 >> l,
     step = tile / n,
     m = n + 11,
@@ -43,6 +44,7 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
       water = next;
     }
   }
+  const displaced=displaceHeightField(field,m,ox,oz,step,q);
   let pos = [],
     norm = [],
     layers = [],
@@ -60,8 +62,8 @@ self.onmessage = ({ data: { i, j, l, id } }) => {
         b = (field[k - m] - field[k + m]) / (2 * step),
         s = Math.hypot(a, b);
       let { path, stone, snow, wet } = surface(X, Z, h, s);
-      pos.push(X, h, Z);
-      norm.push(a, 1, b);
+      pos.push(X, displaced[k], Z);
+      norm.push((displaced[k-1]-displaced[k+1])/(2*step),1,(displaced[k-m]-displaced[k+m])/(2*step));
       layers.push(wet, path, stone, snow);
       let p = z * stride + x;
       if (x < n && z < n)

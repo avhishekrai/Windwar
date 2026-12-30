@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import * as T from "three";
+import {scatteringParameters,volumeFragment,volumeDenoiseGLSL,volumeUpsampleGLSL} from "./src/volumetric.js";
+import {pipeline} from "./src/post.js";
+assert.ok(scatteringParameters(.12,0).density>scatteringParameters(.85,0).density);
+assert.equal(scatteringParameters(-.3,0).power,0);
+assert.ok(scatteringParameters(.5,.9).power<scatteringParameters(.5,0).power);
+assert.ok(scatteringParameters(.5,0,true).density<scatteringParameters(.5,0,false).density);
+for(const q of [2,3]){
+ const s=volumeFragment(q);
+ assert.match(s,/reconstruct|viewRay/);assert.match(s,/shadowVisibility\(shadowNear/);
+ assert.match(s,/shadowVisibility\(shadowFar/);assert.match(s,/min\(132.,surface/);
+ assert.match(s,/transmission\*\(1.-optical\)\*visible/);
+ assert.match(s,/miePhase/);
+}
+assert.match(volumeDenoiseGLSL,/abs\(s.a-c.a\)/);assert.match(volumeUpsampleGLSL,/abs\(s.a-d\)/);
+const cam=new T.PerspectiveCamera(56,16/9,.12,4200);cam.updateMatrixWorld();
+const scene=new T.Scene(),sun=new T.Vector3(.4,.25,-.8).normalize(),renders=[];
+const lights=[new T.DirectionalLight(0xffffff,2),new T.DirectionalLight(0xffffff,2)];
+for(const light of lights)light.shadow.map={depthTexture:new T.DepthTexture(4,4)};
+let target=null;
+const renderer={extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(1600,900),getRenderTarget:()=>target,setRenderTarget:t=>target=t,domElement:{dataset:{}},render:obj=>renders.push({obj,material:obj.material,target})};
+const state={weather:0,under:false,renderScale:1,load:0,groundLevel:10,volume:{lights,breaks:[.35,1],far:145}};
+const draw=pipeline(renderer,scene,cam,3,sun,state);
+draw();assert.equal(renders.length,10);
+assert.equal(renders[1].target.width,400);assert.equal(renders[1].target.height,225);
+assert.equal(renders[1].material.uniforms.shadowNear.value,lights[0].shadow.map.depthTexture);
+assert.equal(renders[1].material.uniforms.shadowFar.value,lights[1].shadow.map.depthTexture);
+assert.equal(renderer.domElement.dataset.volumetricLighting,"active");
+assert.equal(renders.at(-1).material.uniforms.volumeMap.value,renders[2].target.texture);
+assert.match(renders.at(-1).material.fragmentShader,/rgb\+=volumetricInscatter/);
+state.under=true;state.load=2;renders.length=0;draw();
+assert.equal(renders.length,8);assert.equal(renders.at(-1).material.uniforms.volumeActive.value,0);
+assert.equal(renderer.domElement.dataset.volumeSize,"320x180");
+state.under=false;renders.length=0;draw();assert.equal(renders.length,10);assert.equal(renders[1].target.width,320);assert.equal(renders.at(-1).material.uniforms.volumeActive.value,1);
+state.under=true;draw();
+assert.equal(renderer.domElement.dataset.volumetricLighting,"inactive");
+console.log("Weather-responsive volumetric ray march, two real shadow cascades, Beer-Lambert integration, depth-aware denoise/upsample, adaptive quality and underwater disable verified.");

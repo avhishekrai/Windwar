@@ -1,7 +1,10 @@
+import {outdoorPBR} from "./pbrMaterials.js";
 import { pine } from "./textures.js";
 import * as T from "three";
 import { random } from "./land.js";
 import { sway } from "./material.js";
+import {fractalBranches} from "./fractalBranches.js";
+import {prepareMaskTexture} from "./alphaMask.js";
 const V = T.Vector3,
   up = new V(0, 1, 0);
 function texture(n, paint) {
@@ -13,14 +16,14 @@ function texture(n, paint) {
   tex.anisotropy = 4;
   return tex;
 }
-const wood = new T.MeshStandardMaterial({
+const wood = outdoorPBR(new T.MeshStandardMaterial({
   ...pine,
   vertexColors: true,
   normalScale: new T.Vector2(0.88, 0.88),
   aoMapIntensity: 0.72,
-  metalness: 1,
+  metalness: 0,
   roughness: 1,
-});
+}),"bark");
 sway(wood,false,true);
 function spray(broad) {
   return texture(512, (c, r) => {
@@ -90,7 +93,7 @@ function spray(broad) {
 const materials = [false, true].map((b) =>
   sway(
     new T.MeshLambertMaterial({
-      map: spray(b),
+      map: prepareMaskTexture(spray(b),.32),
       alphaTest: 0.32,
       side: T.DoubleSide,
       vertexColors: true,
@@ -99,7 +102,7 @@ const materials = [false, true].map((b) =>
   ),
 );
 // All dimensions below are for a ten metre tree. Each variant is shared by its instances.
-function tree(type, variant) {
+function tree(type, variant, detailed) {
   const r = random(190 + type * 127 + variant * 37),
     broad = type >= 2,
     dead = type === 4;
@@ -204,85 +207,37 @@ function tree(type, variant) {
       5,
     );
   }
-  function fractalTwigs(start, tip, radius, angle, depth) {
-    if(!depth || radius < .006) return;
-    const length=start.distanceTo(tip);
-    for(let side of [-1,1]){
-      const base=start.clone().lerp(tip,.56+.16*r());
-      const a=angle+side*(.43+.48*r());
-      const end=base.clone().add(radial(a,length*(.31+.14*r()),length*(.12+.2*r())));
-      tube([base,end],[radius*.43,.0025],4,.85);
-      fractalTwigs(base,end,radius*.45,a,depth-1);
-    }
-  }
-  const count = broad ? 20 : 62;
-  for (let i = 0; i < count; i++) {
-    const f = (i + r() * 0.69) / count,
-      y = (broad ? 2.1 : 1.32) + (broad ? 7.45 : 8.54) * f;
-    const a = i * 2.4 + r() * 0.67;
-    const len =
-      (broad
-        ? (type === 2 ? 1.75 : 2.56) * Math.sin(0.53 + f * 2.32)
-        : 0.24 + (type === 1 ? 1.82 : 2.03) * (1 - f) ** 0.8) *
-      (0.57 + 0.52 * r());
-    const bare = dead || (!broad && i < 8 && r() < 0.62);
-    const rise = broad
-      ? len * (0.48 + r() * 0.71)
-      : len * (f * 0.54 - (type === 1 ? 0.37 : 0.23) + r() * 0.21);
-    const from = center(y),
-      mid = from.clone().add(radial(a, len * 0.48, rise * 0.48 - len * 0.12)),
-      end = from.clone().add(radial(a + 0.12 * r(), len, rise));
-    const radius = (broad ? 0.072 : 0.034) * (1 - 0.74 * f);
-    tube([from, mid, end], [radius, radius * 0.61, 0.005], 5);
-    const shade = 0.67 + f * 0.37 + r() * 0.25;
-    for (let j = 0; j < (broad ? 7 : 5); j++) {
-      const sign = j % 2 ? 1 : -1,
-        t = 0.12 + j * (broad ? 0.116 : 0.16);
-      const start =
-        t < 0.5
-          ? from.clone().lerp(mid, t * 2)
-          : mid.clone().lerp(end, 2 * t - 1);
-      const angle = a + sign * (0.45 + r() * 0.86);
-      const size =
-        (0.76 + r() * 0.47) * (broad ? 0.93 : 0.18 + len * (0.54 - 0.26 * t));
-      const tip = start
-        .clone()
-        .add(
-          radial(
-            angle,
-            size,
-            broad ? 0.54 + r() * 0.72 : size * (r() * 0.5 - 0.18),
-          ),
-        );
-      if (broad) {
-        tube([start, tip], [radius * 0.48, 0.009], 4);
-        if(j%3===0 && radius>.025) fractalTwigs(start,tip,radius*.48,angle,2);
-      }
-      if (bare) continue;
-      if (broad) {
-        for (let k = 0; k < 4; k++) {
-          const v = tip
-            .clone()
-            .add(
-              radial(angle + k * 1.57, 0.57 + r() * 0.43, 0.32 + r() * 0.64),
-            );
-          foliage(start.clone().lerp(tip, 0.69), v, 1.24, r() * 2.8, shade);
-        }
-      } else {
-        foliage(start, tip, size * 1.08, sign * (0.26 + r() * 0.86), shade);
-        foliage(
-          start,
-          tip,
-          size * 0.92,
-          -sign * (0.48 + r() * 0.71),
-          shade * 0.98,
-        );
-      }
-    }
-    if (!bare && !broad) {
-      const tip = end.clone().add(radial(a, 0.29, 0.21));
-      foliage(mid, tip, len * 0.61 + 0.22, 0.1, shade);
-      foliage(mid, tip, len * 0.67 + 0.18, 1.4, shade);
+  // Distinct growth habit: irregular conifer whorls and rising broadleaf limbs.
+  // The recursion is generated once per cached species/variant, not per frame.
+  const count=broad?22:48;
+  for(let i=0;i<count;i++){
+    const ring=Math.floor(i/4),j=i%4;
+    const f=broad?(i+r()*.69)/count:(ring+.25+r()*.6)/12;
+    const y=(broad?2.1:1.32)+(broad?7.05:8.25)*f;
+    const a=broad?i*2.4+r()*.67:ring*1.07+j*Math.PI*.5+(r()-.5)*.5;
+    const len=(broad?(type===2?1.78:2.45)*Math.sin(.53+f*2.32):.25+(type===1?1.82:2.08)*(1-f)**.8)*(.72+.42*r());
+    const bare=dead||(!broad&&i<8&&r()<.48);
+    const rise=broad?len*(.46+r()*.58):len*(f*.54-(type===1?.34:.19)+r()*.18);
+    const from=center(y),mid=from.clone().add(radial(a,len*.48,rise*.48-len*.11)),end=from.clone().add(radial(a+.12*r(),len,rise));
+    const radius=(broad?.092:.046)*(1-.74*f);
+    tube([from,mid,end],[radius,radius*.66,.004],5);
+    const primary={start:from,mid,tip:end,angle:a,radius,order:0};
+    const twigs=fractalBranches(primary,broad?(detailed?3:2):(detailed?2:1),broad,r);
+    const shade=.72+f*.27+r()*.17;
+    // Wood and leaf clusters follow the same recursive branch graph. Use
+    // progressively smaller tubes, with two alpha-masked sprays at the tips.
+    for(const b of [primary,...twigs]){
+      const span=b.start.distanceTo(b.tip);
+      if(b.order&&b.radius>.0026)tube([b.start,b.mid,b.tip],[b.radius,b.radius*.62,Math.max(.0015,b.radius*.16)],b.order===1?4:3,.91);
+      if(bare)continue;
+      const terminal=b.terminal||!twigs.some(t=>t.parent===b);
+      if(broad&&!terminal&&b.order!==1)continue;
+      const s=broad?b.start.clone().lerp(b.mid,.35):b.start.clone().lerp(b.mid,.2);
+      const tip=b.tip.clone().add(radial(b.angle,broad?.24:.13,broad?.19:.08));
+      const width=broad?Math.min(1.1,Math.max(.52,span*1.22+.33)):Math.min(1.18,Math.max(.23,span*.75+.16));
+      foliage(s,tip,width,.45+r()*.45,shade);
+      foliage(s,tip,width*.89,-.85-r()*.38,shade*.98);
+      if(broad&&terminal&&detailed)foliage(s,tip,width*.84,1.62+r()*.32,shade);
     }
   }
   function geometry(data) {
@@ -312,8 +267,9 @@ function tree(type, variant) {
   };
 }
 const models = new Map();
-export function treeModel(type, v) {
-  const key = type * 3 + v;
-  if (!models.has(key)) models.set(key, tree(type, v));
+export function treeModel(type, v, quality=2) {
+  const detailed=quality>=2;
+  const key = (type * 3 + v)*2+Number(detailed);
+  if (!models.has(key)) models.set(key, tree(type, v, detailed));
   return models.get(key);
 }

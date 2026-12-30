@@ -1,0 +1,13 @@
+Forest encounter effects
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Freesound high-quality Ogg versions. Mono mix, level normalization, bell excerpts, filtering and forest reflections applied at runtime.
+
+419771.ogg, 419772.ogg, 419773.ogg — Buben4, Buben3, Buben2
+Recorded in Kurgan, Western Siberia by deleted_user_5215506.
+These are shamanic frame drum effects used as stand-ins for the Nepali dhyangro.
+https://freesound.org/people/deleted_user_5215506/sounds/419771/
+https://freesound.org/people/deleted_user_5215506/sounds/419772/
+https://freesound.org/people/deleted_user_5215506/sounds/419773/
+
+bells.ogg — bells.wav, three shaken small bells by keweldog.
+https://freesound.org/people/keweldog/sounds/181139/

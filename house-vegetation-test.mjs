@@ -29,7 +29,7 @@ globalThis.document={getElementById:()=>null,createElement:()=>({getContext:()=>
  beginPath(){},moveTo(){},lineTo(){},stroke(){},ellipse(){},fill(){},translate(){},scale(){},
 })})};
 T.TextureLoader.prototype.load=function(_,onLoad){let t=new T.Texture();queueMicrotask(()=>onLoad?.(t));return t};
-const {meadow,remove}=await import("./src/flora.js");
+const {meadow,meadowWork,remove,batch}=await import("./src/flora.js");
 let total=0;
 const M=new T.Matrix4(),v=new T.Vector3(),scene=new T.Scene();
 function inspect(x,z,exclude){
@@ -48,3 +48,16 @@ for(const d of doors)inspect(d.x,d.z,exclude);
 const site={x:40,z:55,angle:Math.PI/2};
 inspect(site.x,site.z,(x,z,pad)=>cabinVegetationClear(site,x,z,pad));
 console.log("12 village homes, bedrooms, verandas, steps, pavilion, rotated cabin and",total,"real outdoor meadow instances verified.");
+// Stream identical deterministic vegetation in small pieces. Old meadow is retained until new publication.
+const meadowScene=new T.Scene(),base=meadow(meadowScene,36,28,()=>({h:30,slope:0}),2);
+const job=meadowWork(meadowScene,36,28,()=>({h:30,slope:0}),2);
+let workResult,steps=0;
+while(!(workResult=job.next()).done){steps++;assert.equal(meadowScene.children.length,1);}
+assert(steps>=26);assert.equal(meadowScene.children.length,2);
+const generated=workResult.value;
+assert.equal(base.children.length,generated.children.length);
+for(let i=0;i<base.children.length;i++)assert.deepEqual(base.children[i].instanceMatrix.array,generated.children[i].instanceMatrix.array);
+const sample=batch(new T.Group(),new T.BoxGeometry(),new T.MeshBasicMaterial(),[[3,5,7,2,.8,4,6]],false),expected=new T.Object3D();
+expected.position.set(3,5,7);expected.rotation.y=.8;expected.scale.set(4,2,6);expected.updateMatrix();
+sample.getMatrixAt(0,M);assert(M.elements.every((v,i)=>Math.abs(v-expected.matrix.elements[i])<1e-6));
+remove(base);remove(generated);console.log("Incrementally published identical vegetation and exact direct instance transforms.");

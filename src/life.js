@@ -33,7 +33,6 @@ function particles(scene, n, size, color, line = false) {
 export function life(world, audio) {
   const scene = world.scene,
     snow = createSnow(scene,world),
-    dust = particles(scene, 290, 0.024, 0xffeb91),
     birds = particles(scene, 30, 0, 0x172732, true),
     fireflies = particles(scene, 72, .045, 0xffda71);
   fireflies.material.color.setRGB(2.6,1.7,.30);
@@ -73,18 +72,6 @@ export function life(world, audio) {
       cold = alpine || p.y > 248 || gust>.12;
     updateSnow(world,p,weather,gust,day,dt);
     snow(p,weather,gust,dt,cold,alpine,world.gust||0);
-    dust.visible=!alpine;
-    if(dust.visible){
-      const a=dust.geometry.attributes.position;
-      dust.position.copy(p);
-      for(let i=0;i<a.count;i++){
-        const [x,y,z]=seeds[i];
-        a.setXYZ(i,((x+t*.22)%40)-20+Math.sin(t*.8+i), (18-((y+t*.18)%26))*.25+Math.sin(t+i)*.46,z-20);
-      }
-      a.needsUpdate=true;
-    }
-    dust.material.opacity = (0.48 + (1 - day) * 0.44) * (1 - intensity);
-    dust.material.size = 0.027 + (1 - day) * 0.037;
     fireflies.visible = !alpine && day < .63 && weather < .55 && p.y < 160;
     if(fireflies.visible){
       const glow=fireflies.geometry.attributes.position;

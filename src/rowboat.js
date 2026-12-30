@@ -1,4 +1,5 @@
 import * as T from "three";
+import {metalMaterial,outdoorPBR} from "./pbrMaterials.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { noise, random } from "./land.js";
@@ -39,24 +40,20 @@ export function timber() {
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;
-  return new T.MeshStandardMaterial({
+  return outdoorPBR(new T.MeshStandardMaterial({
     map,
     bumpMap: map,
     bumpScale: 0.012,
     side: T.DoubleSide,
-    roughness: 0.65,
+    roughness: 0.76, metalness:0,
     vertexColors: true,
-  });
+  }),"timber");
 }
 function build() {
   const root = new T.Group(),
     wood = timber(),
     r = random(1968);
-  const brass = new T.MeshStandardMaterial({
-    color: 0xb58a49,
-    metalness: 0.56,
-    roughness: 0.37,
-  });
+  const brass = metalMaterial(0xb58a49,{roughness:.84,metalness:.92});
   const rope = new T.MeshStandardMaterial({ color: 0xb9a27f, roughness: 1 });
   const parts = new Map();
   function add(g, mat = wood, color = 0xffffff) {

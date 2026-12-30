@@ -47,7 +47,7 @@ export function testVillagers(hero) {
   frame();
   assert.match(ui.converse(story.state, objective()), /Tara/);
   assert.equal(story.state.step, "bag");
-  p.set(2, 25, -9);
+  p.set(-2, .6, -117);
   story.act("KeyY");
   story.update(0.05, p, b, c);
   frame();

@@ -40,5 +40,514 @@
     "description": "Kiran (Nepali SagarNeural)",
     "bytes": 48240,
     "sha256": "0b5f315060010ade225d57bd7eff930f2413bb208e4d387c56b6be3d664c443a"
+  },
+  {
+    "file": "hearth-0.mp3",
+    "duration": 5.52,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 33120,
+    "sha256": "f3b061cddef6fac98ea5ac28f8fb76cffc441bb18556df798e0a2d70a7b0f669"
+  },
+  {
+    "file": "hearth-1.mp3",
+    "duration": 6.36,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 38160,
+    "sha256": "6134921623dcb94904ab67cb7b6cb48b0dce6ec7584aea35eec187c215a726d5"
+  },
+  {
+    "file": "hearth-2.mp3",
+    "duration": 7.536,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 45216,
+    "sha256": "22c1aff5b019c72d4a2cd13aa04641d26a964a19dabcc6987925a44fdec7f14d"
+  },
+  {
+    "file": "hearth-3.mp3",
+    "duration": 7.296,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 43776,
+    "sha256": "1072cc26d7ac3a61f4c4d5321911be53d7bd50a0904cfa99a55df68589135198"
+  },
+  {
+    "file": "hearth-4.mp3",
+    "duration": 7.536,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 45216,
+    "sha256": "424a88dd3dd54627fdfcdb2c38c51c9df73d1828574cea407efa7be577ae5242"
+  },
+  {
+    "file": "hearth-5.mp3",
+    "duration": 7.464,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 44784,
+    "sha256": "17d3d9da3d19c7eda257f84f1df7f5935f890ea49174b4d69e49bf5fdb42954c"
+  },
+  {
+    "file": "hearth-6.mp3",
+    "duration": 3.672,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 22032,
+    "sha256": "46ee0fe7350e410348f32af3c8f920046fc547a74f5bb2b8f43e913616047b66"
+  },
+  {
+    "file": "hearth-7.mp3",
+    "duration": 7.8,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 46800,
+    "sha256": "ba8d98afc77b47b192ce6bdf0a15e32719cca4ede733b776426bd86bc9407fee"
+  },
+  {
+    "file": "hearth-8.mp3",
+    "duration": 3.264,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 19584,
+    "sha256": "69a34313136345b5199cf5520492fc11a4b5dbece9b4cbd9785ae8230a5b28ba"
+  },
+  {
+    "file": "hearth-9.mp3",
+    "duration": 7.44,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "bytes": 44640,
+    "sha256": "265c4787e6af8ae81845421611d2df3b3df7fb11a7e27d60919d2d33843f92e5"
+  },
+  {
+    "file": "hearth-10.mp3",
+    "duration": 4.368,
+    "description": "Kiran (Nepali SagarNeural)",
+    "bytes": 26208,
+    "sha256": "76683d0f4b43f88faa367b4253542ff6ec4e5e83a577a7224fc80e46ca6e5be0"
+  },
+  {
+    "file": "food-0.mp3",
+    "duration": 4.752,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 28512,
+    "sha256": "a7ca26d9a954af8e506245718a6cea198b87e5b20f8a30655e4b67889011e135"
+  },
+  {
+    "file": "food-1.mp3",
+    "duration": 3.696,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 22176,
+    "sha256": "ecc96cab4515c27dbea894190d3959ea47b6a2ca3909e17fd77bc35f8eb6c056"
+  },
+  {
+    "file": "food-2.mp3",
+    "duration": 5.256,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 31536,
+    "sha256": "9c5a4dc08671adfba441fe9f6a788f01c56cb269abaaab102daf9c83df4ed06b"
+  },
+  {
+    "file": "food-3.mp3",
+    "duration": 5.592,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 33552,
+    "sha256": "d03bf6e8414eced33754e1b6581b9a2a988088f29f6945894d482c753309f948"
+  },
+  {
+    "file": "food-4.mp3",
+    "duration": 5.88,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 35280,
+    "sha256": "0c91d69a62b1668ca61db6e9bdc946602c16b5510cb8620fd7efe2a274432666"
+  },
+  {
+    "file": "food-5.mp3",
+    "duration": 5.616,
+    "description": "Sanu (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+3Hz"
+    ],
+    "bytes": 33696,
+    "sha256": "0f80aa695cbca707bd1eabfef8f3361f0a4590368c041004742ef4ea279e3152"
+  },
+  {
+    "file": "food-6.mp3",
+    "duration": 5.448,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 32688,
+    "sha256": "7226a94e8c2735996ac6faac8231a052c473a955fab998b31db409d66c5575ac"
+  },
+  {
+    "file": "food-7.mp3",
+    "duration": 4.344,
+    "description": "Sanu (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+3Hz"
+    ],
+    "bytes": 26064,
+    "sha256": "91307efb507655cd32a3e4aa7e9e12bb10c82c32a62a33303dc035f7c314863d"
+  },
+  {
+    "file": "food-8.mp3",
+    "duration": 4.464,
+    "description": "Rupa (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-2%",
+      "-4Hz"
+    ],
+    "bytes": 26784,
+    "sha256": "08e215b62ded7c2b192ba84f8b161f0ea0df9097024d6d39104750fdbe3e71a5"
+  },
+  {
+    "file": "food-9.mp3",
+    "duration": 3.552,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 21312,
+    "sha256": "ea44b13d596609b37315c83f8a9ef8664470b1fa76eac5604a99a7de7388eee3"
+  },
+  {
+    "file": "food-10.mp3",
+    "duration": 5.832,
+    "description": "Rupa (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-2%",
+      "-4Hz"
+    ],
+    "bytes": 34992,
+    "sha256": "e3e826d3739d1fd6453cb3d890730e2a919d1c251448e3a83e56341a09c6fc6d"
+  },
+  {
+    "file": "food-11.mp3",
+    "duration": 4.824,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 28944,
+    "sha256": "30a085d403537e9ffacd2ceb7e0417fd88195d3e6dc72acc69cf71b175d474a6"
+  },
+  {
+    "file": "story-elder-0.mp3",
+    "duration": 4.848,
+    "description": "Harka Baje (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-12%",
+      "-9Hz"
+    ],
+    "bytes": 29088,
+    "sha256": "c5e6ff6b45004c73a65c6203f91bc75b192512b3c67518ea21ecc19c53e7004c"
+  },
+  {
+    "file": "story-elder-1.mp3",
+    "duration": 6.984,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 41904,
+    "sha256": "264e7ad0c2288c8944c107245074140d1f43f7c17f7fe9fc4f145dc7d2ab1742"
+  },
+  {
+    "file": "story-drums-0.mp3",
+    "duration": 7.2,
+    "description": "Maya (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+0Hz"
+    ],
+    "bytes": 43200,
+    "sha256": "ea1823935884b6b71d37ff2178af2ca96eee77a31f6a4fabbba8fe84a98858fe"
+  },
+  {
+    "file": "story-drums-1.mp3",
+    "duration": 5.544,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 33264,
+    "sha256": "602283153d7270c821e69efd9d308a8f66913c14bc269fbe9c96f83610dbc608"
+  },
+  {
+    "file": "story-lake-0.mp3",
+    "duration": 6.48,
+    "description": "Maya (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+0Hz"
+    ],
+    "bytes": 38880,
+    "sha256": "a67f74160de66b5f9ed70e279e1680dca5178fc92e4093d0bb0bcde7d2dc8a8d"
+  },
+  {
+    "file": "story-lake-1.mp3",
+    "duration": 8.28,
+    "description": "Lakeside elder (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-9%",
+      "-8Hz"
+    ],
+    "bytes": 49680,
+    "sha256": "e21f69420a2f1e30463bf9179b1b3c5ec1f7b629e416aa5e039cb7f04f1692b2"
+  },
+  {
+    "file": "story-falls-0.mp3",
+    "duration": 5.424,
+    "description": "Ban Jhākri (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-13%",
+      "-12Hz"
+    ],
+    "bytes": 32544,
+    "sha256": "bd5efffb4447e0bceafba120dfdcb419ecaeec6f8b85214a60a566be9fcfe5ca"
+  },
+  {
+    "file": "story-falls-1.mp3",
+    "duration": 6.744,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 40464,
+    "sha256": "97e43722d7f90e6905d7a62ff7dd1eaf581bf97b4626063cf3b277e13f0439c0"
+  },
+  {
+    "file": "story-voices-0.mp3",
+    "duration": 7.224,
+    "description": "Maya (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+0Hz"
+    ],
+    "bytes": 43344,
+    "sha256": "f8094276e767ba0a5e313e94dfb29f2448fc37e6bffc9bad66c78d22e5d8587e"
+  },
+  {
+    "file": "story-voices-1.mp3",
+    "duration": 6.984,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 41904,
+    "sha256": "b958ec063b6608d130fe41954f962069cbc916fafc47c9d6421e26d6d14ab6ce"
+  },
+  {
+    "file": "story-spring-0.mp3",
+    "duration": 9.048,
+    "description": "Dhanraj (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-4%",
+      "-5Hz"
+    ],
+    "bytes": 54288,
+    "sha256": "02a8db1d7eb1ecd8c3514a66aa2b48b93b82b188175d492af120f1b64eb77627"
+  },
+  {
+    "file": "story-spring-1.mp3",
+    "duration": 7.08,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 42480,
+    "sha256": "c04b3823a071ae1cc1f25bef8e6c6cef73e4f07933003e5911eec73782eddd09"
+  },
+  {
+    "file": "story-storm-0.mp3",
+    "duration": 5.496,
+    "description": "Maya (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+0Hz"
+    ],
+    "bytes": 32976,
+    "sha256": "a4a349e6af91b6f9af290d457d7c9fcbecb39000180cdcfb3339d4b06ac60656"
+  },
+  {
+    "file": "story-storm-1.mp3",
+    "duration": 8.424,
+    "description": "Aama (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 50544,
+    "sha256": "faca9324bb133504628f2cd3f096a0885d4544acde77b9fe2a82ee369feef358"
+  },
+  {
+    "file": "story-storm-2.mp3",
+    "duration": 3.456,
+    "description": "Maya (Nepali HemkalaNeural)",
+    "profile": [
+      "Hemkala",
+      "+0%",
+      "+0Hz"
+    ],
+    "bytes": 20736,
+    "sha256": "25a5b644a3524ed882e5b3562de072b5501ca9a75be7b958b05920439b987940"
+  },
+  {
+    "file": "story-last-0.mp3",
+    "duration": 6.384,
+    "description": "Harka Baje (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-12%",
+      "-9Hz"
+    ],
+    "bytes": 38304,
+    "sha256": "da5d82c8e545113b6d7f36fe502ca9c522842e0b91a80d3f9cd84084c889a082"
+  },
+  {
+    "file": "story-last-1.mp3",
+    "duration": 5.976,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 35856,
+    "sha256": "0d04ad8d7f3a5728bd1d17b97ff4e6c41f99bb1467fdab12ba3c057d44acbd7a"
+  },
+  {
+    "file": "story-dance-0.mp3",
+    "duration": 5.664,
+    "description": "Harka Baje (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-12%",
+      "-9Hz"
+    ],
+    "bytes": 33984,
+    "sha256": "36066081be0a7be5d61f8add6e53392b1ab7f727f3a6f224f73378e406eafd99"
+  },
+  {
+    "file": "story-expedition-0.mp3",
+    "duration": 8.592,
+    "description": "Harka Baje (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-12%",
+      "-9Hz"
+    ],
+    "bytes": 51552,
+    "sha256": "ce1b7089feabb8e7852348fc501b3e06953173dbc8a61fec2dcc393a48cc979a"
+  },
+  {
+    "file": "story-expedition-1.mp3",
+    "duration": 7.272,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 43632,
+    "sha256": "ff0a4155bd03c55e754891d0739cefe0565c8a1d55b12da8b9cba2f865d7f16f"
+  },
+  {
+    "file": "story-khumbu-0.mp3",
+    "duration": 4.392,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 26352,
+    "sha256": "e4774d89c51ea883e4ea3f972c0294ae75720625fd9bf5ed2d1166a290507463"
+  },
+  {
+    "file": "story-khumbu-1.mp3",
+    "duration": 7.536,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 45216,
+    "sha256": "a45fdfccc2180abcaf3b850624da8a2e26d6758b136ccb6835bd7de78845ec50"
+  },
+  {
+    "file": "story-everestClue-0.mp3",
+    "duration": 6.96,
+    "description": "Kiran (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-5%",
+      "+0Hz"
+    ],
+    "bytes": 41760,
+    "sha256": "c6fb82808845d0b29e51daafacedd9cfd7866e95f194bbac7e74ee0876f6514b"
+  },
+  {
+    "file": "story-everestClue-1.mp3",
+    "duration": 7.848,
+    "description": "Harka Baje (Nepali SagarNeural)",
+    "profile": [
+      "Sagar",
+      "-12%",
+      "-9Hz"
+    ],
+    "bytes": 47088,
+    "sha256": "b20966f0c7bbcacaf30e84d4a95f3b5e9ca182f4b52d5d9ab8114db71fc5cfa3"
   }
 ]

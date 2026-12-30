@@ -1,4 +1,7 @@
 import * as T from "three";
+import {createGTAO,gtaoUpsampleGLSL} from "./gtao.js";
+import {createVolumetric,volumeUpsampleGLSL} from "./volumetric.js";
+import {createWideBloom,bloomPrefilterGLSL} from "./bloom.js";
 
 // Linear HDR scene, low-resolution light scattering/bloom, and full-resolution depth AO.
 export function pipeline(renderer, scene, camera, q, sun, atmosphereState = {}) {
@@ -8,8 +11,11 @@ export function pipeline(renderer, scene, camera, q, sun, atmosphereState = {}) 
     type: T.HalfFloatType, samples: 0,
     depthTexture: new T.DepthTexture(1, 1),
   });
+  const gtao=q>=2?createGTAO(target.depthTexture,camera,q):null;
+  const volume=q>=2&&atmosphereState.volume?.lights?.length>=2?createVolumetric(target.depthTexture,camera,q,atmosphereState.volume):null;
   const lightA = new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
   const lightB = lightA.clone();
+  const wideBloom=q>=2?createWideBloom(lightA.texture):null;
   const size = new T.Vector2(), outputSize=new T.Vector2(), lightSize = new T.Vector2();
   const view = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const vertexShader = "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}";
@@ -17,18 +23,19 @@ export function pipeline(renderer, scene, camera, q, sun, atmosphereState = {}) 
     uniforms:{
       hdr:{value:target.texture}, depth:{value:target.depthTexture},
       sunUV:{value:new T.Vector2(.5,.5)}, sunPower:{value:0},
+      sourceTexel:{value:new T.Vector2(1,1)},bloomThreshold:{value:1.05},bloomKnee:{value:.42},
       clipRange:{value:new T.Vector2(camera.near,camera.far)}, budget:{value:0}
     },
     vertexShader, depthTest:false, depthWrite:false, toneMapped:false,
     fragmentShader:`varying vec2 v;
 uniform sampler2D hdr,depth;
 uniform vec2 sunUV,clipRange;
-uniform float sunPower,budget;
+uniform float sunPower,budget,bloomThreshold,bloomKnee;uniform vec2 sourceTexel;
+${bloomPrefilterGLSL}
 float distAt(vec2 p){float z=texture2D(depth,p).r;return clipRange.x*clipRange.y/(clipRange.y-z*(clipRange.y-clipRange.x));}
 void main(){
  vec3 c=texture2D(hdr,v).rgb;
- float luminosity=max(c.r,max(c.g,c.b));
- vec3 bright=c*smoothstep(.90,2.3,luminosity);
+ vec3 bright=bloomExtract(hdr,v,sourceTexel,bloomThreshold,bloomKnee);
  float rays=0.;
  if(sunPower>.002){
   vec2 delta=sunUV-v;
@@ -63,18 +70,23 @@ void main(){vec4 c=texture2D(source,v)*.227027;
       hdr: { value: target.texture }, depth: { value: target.depthTexture },
       effects:{value:lightA.texture}, size: { value: size },
       clipRange: { value: new T.Vector2(camera.near, camera.far) },
-      sunTint:{value:new T.Vector3(1,.83,.61)}, aoStrength:{value:q===1?.034:.041},
-      bloomStrength:{value:q===1?.10:q===2?.16:.19}, sharpen:{value:q===3?.24:.14}, budget:{value:0}
+      sunTint:{value:new T.Vector3(1,.83,.61)}, aoStrength:{value:q===1?.034:q===2?.65:.78},
+      gtaoMap:{value:gtao?.filtered.texture??lightA.texture},occlusionSize:{value:gtao?.aoSize??lightSize},
+      volumeActive:{value:0},volumeMap:{value:volume?.filtered.texture??lightA.texture},volumeSize:{value:volume?.volumeSize??lightSize},
+      bloomStrength:{value:q===1?.12:q===2?.20:.24},wideBloom:{value:wideBloom?.target.texture??lightA.texture},wideStrength:{value:q===3?.16:.12}, sharpen:{value:q===3?.24:.14}, budget:{value:0}
     },
     vertexShader,depthTest:false,depthWrite:false,
     fragmentShader:`varying vec2 v;
-uniform sampler2D hdr,depth,effects;
+uniform sampler2D hdr,depth,effects,gtaoMap,wideBloom;
+uniform vec2 occlusionSize;
 uniform vec2 size,clipRange;
 uniform vec3 sunTint;
-uniform float aoStrength,bloomStrength,sharpen,budget;
+uniform float aoStrength,bloomStrength,wideStrength,sharpen,budget,volumeActive;
 float distanceAt(vec2 p){
  float z=texture2D(depth,p).r;
  return clipRange.x*clipRange.y/(clipRange.y-z*(clipRange.y-clipRange.x));}
+${gtao?gtaoUpsampleGLSL:""}
+${volume?volumeUpsampleGLSL:""}
 void main(){
  // Edge-aware subpixel AA on the HDR view, without expensive MSAA resolve.
  vec3 rgb=texture2D(hdr,v).rgb;
@@ -99,7 +111,8 @@ void main(){
    float contrast=clamp((high-low)/max(.035,high),0.,1.);
    rgb=clamp(rgb+(rgb-avg)*sharpen*(1.-.55*contrast),lo,hi);
  }
- if(center<200.){
+ ${gtao?`float aoVisibility=center<76.?gtaoVisibility(v,center):1.;
+ rgb*=1.-min(.44,aoStrength*(1.-aoVisibility));`:` if(center<200.){
  float phase=1.19998;
  vec2 sampleDir=vec2(cos(phase),sin(phase));
  const mat2 advance=mat2(-.7373689,.6754903,-.6754903,-.7373689);
@@ -115,8 +128,13 @@ void main(){
  }
  float ao=(1.-smoothstep(80.,200.,center))*occlusion*(budget>1.5?2.:1.);
  rgb*=1.-min(.42,aoStrength*ao);
+`}
+ ${volume?"if(volumeActive>.5)rgb+=volumetricInscatter(v,center);":""}
  vec4 light=texture2D(effects,v);
- rgb+=light.rgb*bloomStrength+sunTint*light.a*.48;
+ // Suppress glare leaking from the sky through thin leaf silhouettes.
+ float veil=mix(.29,1.,smoothstep(95.,420.,center));
+ rgb+=(light.rgb*bloomStrength+sunTint*light.a*.29)*veil;
+ ${wideBloom?"rgb+=texture2D(wideBloom,v).rgb*wideStrength*veil;":""}
  rgb*=1.-.14*dot(v-.5,v-.5);
  gl_FragColor=vec4(rgb,1.);
  #include <tonemapping_fragment>
@@ -138,9 +156,24 @@ void main(){
     const divisor=(q===1?4:3)+(budget>=2?1:0);
     lightSize.set(Math.max(1,Math.ceil(size.x/divisor)),Math.max(1,Math.ceil(size.y/divisor)));
     lightA.setSize(lightSize.x,lightSize.y); lightB.setSize(lightSize.x,lightSize.y);
+    lighting.uniforms.sourceTexel.value.set(1/size.x,1/size.y);
+    lighting.uniforms.bloomThreshold.value=.83+.32*T.MathUtils.smoothstep(sun?.y??.5,.02,.50);
+    final.uniforms.bloomStrength.value=(q===1?.12:q===2?.20:.24)*(atmosphereState.under?.55:1);
+    final.uniforms.wideStrength.value=(q===3?.16:.12)*(atmosphereState.under?.5:1);
     const original=renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     direct();
+    if(volume){
+      volume.resize(size,atmosphereState,sun);
+      final.uniforms.volumeActive.value=Number(volume.active);
+      if(volume.active){pass(volume.material,volume.raw);pass(volume.denoise,volume.filtered);}
+      if(renderer.domElement){renderer.domElement.dataset.volumetricLighting=volume.active?"active":"inactive";renderer.domElement.dataset.volumeSize=volume.raw.width+"x"+volume.raw.height;}
+    }
+    if(gtao){
+      gtao.resize(size,budget);
+      pass(gtao.material,gtao.raw);pass(gtao.denoise,gtao.filtered);
+      final.uniforms.aoStrength.value=(q===3?.78:.65)*(atmosphereState.under?.42:1);
+    }
     if(sun){
       camera.getWorldDirection(direction);
       projected.copy(camera.position).addScaledVector(sun, 1000).project(camera);
@@ -148,7 +181,7 @@ void main(){
       const facing=T.MathUtils.smoothstep(direction.dot(sun),0.05,.4);
       const edge=T.MathUtils.smoothstep(Math.max(Math.abs(projected.x),Math.abs(projected.y)),1,2);
       const weather=atmosphereState.weather||0;
-      lighting.uniforms.sunPower.value=T.MathUtils.smoothstep(sun.y,.015,.19)*facing*(1-edge)*(1-weather*.88)*(q===1?.70:1)*Number(!atmosphereState.under);
+      lighting.uniforms.sunPower.value=T.MathUtils.smoothstep(sun.y,.015,.19)*facing*(1-edge)*(1-weather*.88)*(q===1?.70:(volume?.active?.24:1))*Number(!atmosphereState.under);
       final.uniforms.sunTint.value.set(1,.62+.26*T.MathUtils.smoothstep(sun.y,.08,.55),.35+.4*T.MathUtils.smoothstep(sun.y,.08,.55));
     }
     pass(lighting,lightA);
@@ -158,6 +191,8 @@ void main(){
     blur.uniforms.source.value=lightB.texture;
     blur.uniforms.direction.value.set(0,1.65/lightSize.y);
     pass(blur,lightA);
+    if(wideBloom){wideBloom.resize(lightSize);pass(wideBloom.material,wideBloom.target);}
+    if(renderer.domElement)renderer.domElement.dataset.bloom=wideBloom?"multiscale":"soft-knee";
     pass(final,original);
   };
 }

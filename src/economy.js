@@ -10,7 +10,7 @@ export const goods = {
   stone: ["Stone", 4, 6],
   rope: ["Rope", 9, 3],
   seeds: ["Seeds", 3, 5],
-  hatchet: ["Hatchet", 36, 1, "+2 wood when splitting deadwood"],
+  hatchet: ["Hatchet", 36, 1, "+2 wood when felling trees"],
   knife: ["Skinning knife", 30, 1, "+1 meat when dressing game"],
 };
 const requests = [

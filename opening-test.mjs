@@ -35,7 +35,7 @@ assert(fs.statSync("public"+intro.score).size>1000);
 const frames=[2,9,16,26,33].map(t=>openingFrame(intro,t,world,hero,aama));
 assert(frames[0].position.distanceTo(frames[1].position)>10);
 assert(frames[2].focus.distanceTo(new T.Vector3(49,16.1,-82))<.1);
-assert(frames[3].focus.distanceTo(new T.Vector3(9,32,-22))<.1);
+assert(frames[3].focus.x===-2&&frames[3].focus.z===-118);
 assert(frames[2].position.distanceTo(frames[3].position)>40);
 // Both speaker tracks use measured PCM RMS, including real pauses.
 for(const q of home.cues){

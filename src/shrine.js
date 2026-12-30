@@ -54,7 +54,7 @@ export function shrine(world) {
     const obj=new T.Mesh(g,material); obj.name=name; obj.castShadow=obj.receiveShadow=true;
     root.add(obj); return obj;
   }
-  const materialFlame=new T.MeshStandardMaterial({ color:0xffc267, emissive:0xff8d29, emissiveIntensity:1.6, roughness:0.9 });
+  const materialFlame=new T.MeshStandardMaterial({ color:0xffc267, emissive:0xff8d29, emissiveIntensity:2.85, roughness:0.9 });
   const flames=[];
   function lamp(xx, zz, y) {
     p(0x4b3729,xx,y+0.025,zz,0.17,0.05,0.17,0,0,0,bowl);
@@ -209,6 +209,7 @@ export function shrine(world) {
     time+=dt;
     root.visible=Math.hypot(player.x-x,player.z-z)<125;
     root.position.y=world.heightAt(x,z);
+    materialFlame.emissiveIntensity=2.85+.32*Math.sin(11*time);
     for(const [i,f] of flames.entries()){
       f.visible=root.visible&&weather<.76;
       const pulse=1+.12*Math.sin(12*time+i*3.1)+.09*Math.sin(19*time+i*5);
@@ -221,7 +222,7 @@ export function shrine(world) {
     if(!spec)return;
     const v=a.root.position;
     const state=a.prayer??={phase:"approach", elapsed:0, wait:spec.delay};
-    const awake=hour>=5.5&&hour<19.5&&weather<.82;
+    const awake=hour>=6&&hour<17.65&&weather<.82;
     function walk(target){
       const dx=target[0]-v.x,dz=target[1]-v.z,dist=Math.hypot(dx,dz);
       if(dist<.055)return true;

@@ -1,6 +1,8 @@
 import * as T from "three";
 import {windDirection} from "./weatherUniforms.js";
+import {createPBREnvironment} from "./pbrMaterials.js";
 import { CSM } from "three/addons/csm/CSM.js";
+import {applyPCSS,pcssTexelScale} from "./pcss.js";
 import { grain, wind, wetness, clock } from "./material.js";
 import { smooth } from "./land.js";
 import { watchScene } from "./performance.js";
@@ -34,25 +36,7 @@ export function atmosphere(scene, camera, renderer, q) {
   const sun = new T.Vector3(),
     hemi = new T.HemisphereLight(0xddeaff, 0x9e896a, 1.5);
   scene.add(hemi);
-  if (q >= 2) {
-    const pixels = new Uint8Array(128 * 64 * 4);
-    for (let j = 0; j < 64; j++)
-      for (let i = 0; i < 128; i++) {
-        let y = Math.sin((j / 63 - 0.5) * Math.PI);
-        const color =
-          y > 0
-            ? new T.Color(0xffe3c1).lerp(new T.Color(0x89b7e7), Math.sqrt(y))
-            : new T.Color(0x887655).lerp(new T.Color(0x423d32), -y);
-        pixels.set(
-          [color.r * 255, color.g * 255, color.b * 255, 255],
-          4 * (i + j * 128),
-        );
-      }
-    const env = new T.DataTexture(pixels, 128, 64);
-    env.mapping = T.EquirectangularReflectionMapping;
-    env.needsUpdate = true;
-    scene.environment = env;
-  }
+  const pbr=createPBREnvironment(renderer,scene,q);
   const csm = new CSM({
     camera,
     parent: scene,
@@ -60,13 +44,13 @@ export function atmosphere(scene, camera, renderer, q) {
     mode: "practical",
     maxFar: [34, 68, 112, 145][q],
     shadowMapSize: [768, 1024, 1024, 1536][q],
-    shadowBias: -0.000075,
+    shadowBias: q>=2?-.000043:-.000075,
     lightMargin: 155,
   });
   csm.fade = true;
   for (let l of csm.lights) {
-    l.shadow.normalBias = 0.065;
-    l.shadow.radius = [1.45,2.0,2.75,3.2][q];
+    l.shadow.normalBias = q>=2?.042:.065;
+    l.shadow.radius = q>=2?pcssTexelScale(l.shadow.camera,l.shadow.mapSize.x,.023):[1.45,2.0][q];
   }
   const known = new WeakSet(),knownTextures=new WeakSet();
   const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),[2,4,8,16][q]);
@@ -79,13 +63,14 @@ export function atmosphere(scene, camera, renderer, q) {
     )
       continue;
     known.add(m);
-    for(const name of ["map","normalMap","aoMap","roughnessMap"]){const t=m[name];if(t?.isTexture&&!knownTextures.has(t)){knownTextures.add(t);if(t.generateMipmaps){t.anisotropy=Math.min(anisotropy,m.alphaTest>0?8:16);t.needsUpdate=true;}}}
+    for(const name of ["map","normalMap","aoMap","roughnessMap","metalnessMap","bumpMap","emissiveMap"]){const t=m[name];if(t?.isTexture&&!knownTextures.has(t)){knownTextures.add(t);if(t.generateMipmaps||t.userData.coverageMask){t.anisotropy=Math.min(anisotropy,m.alphaTest>0?8:16);t.needsUpdate=true;}}}
     const before = m.onBeforeCompile;
     csm.setupMaterial(m);
     const edit = m.onBeforeCompile;
     m.onBeforeCompile = function (s, r) {
       edit.call(this, s, r);
       before.call(this, s, r);
+      if(q>=2)applyPCSS(s,T.ShaderChunk.lights_fragment_begin,q);
     };
     }
   }
@@ -120,7 +105,7 @@ export function atmosphere(scene, camera, renderer, q) {
     blueSky = new T.Color(0xbad9ed), overcast = new T.Color(0x82939e), hemiDay = new T.Color(0xe1efff), sunTone = new T.Color();
   let weather = 0; const coldGround=new T.Color(0xc1cbd8), valleyGround=new T.Color(0x9e896a), alpineBlue=new T.Color(0x9abfe5), alpineDawn=new T.Color(0xc0cce4), alpineDusk=new T.Color(0xe1bcc0);
   return {
-    sun,
+    sun,volumeState:{lights:csm.lights,breaks:csm.breaks,far:csm.maxFar},
     update(hour, target, dt, under, flash, refreshShadows = true, alpine = false) {
       weather = T.MathUtils.damp(weather, target, 0.28, dt);
       let angle = ((hour - 6) * Math.PI) / 12;
@@ -147,8 +132,8 @@ export function atmosphere(scene, camera, renderer, q) {
       scene.fog.color.copy(night).lerp(skyColor, day);
       scene.fog.density =
         [0.00212, 0.00146, 0.00115, 0.00083][q] +
-        morning * 0.001 +
-        weather ** 3 * 0.0085;
+        morning * 0.00068 +
+        weather ** 3 * 0.0062;
       if(alpine) scene.fog.density=[.00082,.00069,.00053,.00042][q] + morning*.00024 + weather**3*.0048;
       if (under) {
         scene.fog.color.set(0x146074);
@@ -162,6 +147,8 @@ export function atmosphere(scene, camera, renderer, q) {
       hemi.color.set(0x749bda).lerp(hemiDay, day);
       hemi.groundColor.copy(alpine?coldGround:valleyGround);
       if(alpine){hemi.color.set(0x799fe3).lerp(hemiDay,day);hemi.intensity=.44+day*(1.03-weather*.10)+flash;scene.environmentIntensity=.04+day*.20;}
+      pbr.update({sun,day,weather,alpine},dt);
+      if(renderer.domElement){renderer.domElement.dataset.pbrEnvironment=scene.environment?"ggx-hdr":"direct";renderer.domElement.dataset.pbrRevision=String(pbr.revision);}
       csm.lightDirection.copy(sun).multiplyScalar(sun.y < 0 ? 1 : -1);
       sunTone.copy(gold).lerp(white, warm);
       if(alpine) sunTone.set(hour<12?0xffc176:0xff9468).lerp(white,warm);
@@ -174,6 +161,7 @@ export function atmosphere(scene, camera, renderer, q) {
       camera.updateMatrixWorld();
       // Freeze shadow projection together with its cached texture.
       if (refreshShadows) csm.update();
+      if(q>=2)for(const light of csm.lights)light.shadow.radius=pcssTexelScale(light.shadow.camera,light.shadow.mapSize.x,.023+weather*.022);
       renderer.toneMappingExposure = T.MathUtils.damp(
         renderer.toneMappingExposure,
         alpine ? 1.01+.13*(1-day)-.11*warm : 1.12 + 0.16 * (1 - day) - 0.15 * warm - wetness.value*.07,

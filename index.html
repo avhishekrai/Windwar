@@ -94,6 +94,7 @@
         <div id="actions"></div>
       </div>
       <div id="reticle" hidden></div>
+      <div id="puja-line" role="status"></div>
       <div id="prompt"></div>
     </div>
     <section id="cinematic" hidden><div id="cinematic-fade"></div><div id="cinematic-copy"><div id="cinematic-subtitle"></div><div id="cinematic-title"></div><div id="cinematic-speaker"></div><div id="cinematic-nepali" lang="ne"></div><div id="cinematic-line"></div></div><button id="cinematic-skip">ENTER / ESC &nbsp; Skip cinematic</button></section>
@@ -111,7 +112,7 @@
           <option>Ultra</option>
         </select></label
       >
-      <p style="font-size: 11px; opacity: .8">Medium / High / Ultra enable HDR bloom, ambient occlusion and volumetric sunlight when supported. All levels include procedural terrain, flow water and soft shadows. Ultra defaults to native resolution and sharp textures. Balanced can reduce internal resolution for smoother gameplay; the final image stays sharp at display size.</p>
+      <p style="font-size: 11px; opacity: .8">Medium / High / Ultra enable HDR bloom, ambient occlusion and volumetric sunlight when supported. All levels include procedural terrain, flow water and soft shadows. Ultra starts at native resolution with full-quality textures. Auto can gently reduce scene resolution during sustained slowdown; Native locks clarity, while Balanced prioritizes FPS. The final image and HUD stay at display resolution.</p>
       <label
         >Time of day<input
           type="range"
@@ -120,7 +121,7 @@
           step=".01"
           id="hour"
       /></label>
-      <label>Render resolution<select id="renderResolution"><option value="auto">Auto (Ultra = native)</option><option value="native">Native / maximum clarity</option><option value="balanced">Balanced / adaptive</option></select></label>
+      <label>Render resolution<select id="renderResolution"><option value="auto">Auto (native first, adaptive)</option><option value="native">Native / maximum clarity</option><option value="balanced">Balanced / adaptive</option></select></label>
       <p id="renderStatus" style="font-size:11px;opacity:.85">Measuring scene resolution</p>
       <label
         >Weather<select id="weather">
@@ -144,9 +145,9 @@
       /></label>
       <details style="margin:.4rem 0"><summary>Nims Dai · Voice</summary>
         <a style="color:#efcc8e" href="https://www.youtube.com/watch?v=c7dQYvc1WR8" target="_blank" rel="noopener noreferrer">View quote on YouTube ↗</a>
-        <p id="guide-audio-label">Base Camp uses your recording. The trail lines are fictional game dialogue with synthetic voices unless you supply recorded dialogue.</p>
+        <p id="guide-audio-label">Base Camp uses your supplied recording. Trail dialogue is caption-only unless you supply authentic recordings.</p>
         <input id="guide-audio" type="file" accept="audio/*" aria-label="Nims Dai greeting recording">
-        <p id="guide-trail-label">Optional: replace trail lines with recordings named nims-story-0 through nims-story-13 (one per line).</p>
+        <p id="guide-trail-label">Optional: enable trail speech with authentic recordings named nims-story-0 through nims-story-13 (one per line).</p>
         <input id="guide-trail-audio" type="file" multiple accept="audio/*" aria-label="Nims Dai trail recordings">
       </details>
       <label
@@ -165,7 +166,7 @@
         zoom · Click or drag to look · Hold Alt + move mouse for free look &middot; J mission journal &middot; O trail map &middot; I locate objective
       </p>
       <p>
-        Bridge · G take rope at the west landing · R repair with 10 wood and 2 rope · X cancel. Q feed livestock · M milk a fed cow or goat · L collect eggs at the coop · Y meet residents to enter their homes. 1 Plant millet seeds at the village plots; 2 water crops; 3 harvest or carry/stow doko; 4 chop marked deadwood; 5 fetch water at the communal water stand. Harvested millet and water can make porridge (K). G gather wood or stone &middot; B preview or upgrade near home &middot; B confirm &middot; X cancel.
+        Bridge · G take rope at the west landing · R repair with 10 wood and 2 rope · X cancel. Q feed livestock · M milk a fed cow or goat · L collect eggs at the coop · Y meet residents to enter their homes. 1 Plant millet seeds at the village plots; 2 water crops; 3 harvest or carry/stow doko; 4 work at a timber tree or outcrop; 5 fetch water at the communal water stand. Harvested millet and water can make porridge (K). G craft axe or pickaxe from kit at marked site, then G cut or mine &middot; B preview or upgrade near home &middot; B confirm &middot; X cancel.
         Shelter 10 wood; cabin 12 wood + 6 stone; lodge 20 wood + 12 stone. T builds or fuels a campfire (3 wood + 3 stone to build); K cooks eggs, milk or meat near a lit fire; N eats a cooked meal to recover health. U craft an Ash bow for 4 wood · Right-click to equip or stow the bow
         · Hold the left mouse button to draw and release to shoot · C craft 6
         arrows for 2 wood · U upgrade bow for 6 then 12 wood. Each upgrade uses

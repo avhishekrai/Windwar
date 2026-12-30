@@ -259,7 +259,7 @@ export function trading(world, ui, hero, people, face, playerBlocks) {
     if (neighbors) advance(neighbors, dt, hour, weather, story);
     else if (
       !ui.titleOpen &&
-      !ui.menuReplay &&
+      !ui.menuReplay && !ui.pujaActive &&
       !ui.cinematic &&
       !ui.combat?.threat &&
       hour >= 6.5 &&

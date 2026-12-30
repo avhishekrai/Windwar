@@ -2,6 +2,7 @@ import { huntingGround, wolfHollow } from "./valleyMap.js";
 import {missionDestination} from "./navigation.js";
 import {alpineSteps,trailSteps,villageDeparture,clueText} from "./everestStory.js";
 export const key = "windward.kirat.1";
+export const strand = [-2,-118];
 export const home = [9, -21],
   den = wolfHollow,
   ridge = [-13, -43];
@@ -23,12 +24,12 @@ export const missions = [
     [
       [
         "bag",
-        [2, -9],
-        "WASD to move. Find Harka Baje’s bag on the washed-out trail.",
+        strand,
+        "Follow the muddy runoff and driftwood downhill to Alder Lake. Recover Baje's blue-threaded satchel from the receding waterline (Y).",
         null,
         "Inside the bag, a wet map and a spool of blue thread. Baje marked a spring above Whiteveil.",
       ],
-      ["aama", home, "Bring the bag to Aama at the hillside kitchen."],
+      ["aama", home, "Carry the soaked satchel back uphill to Aama. Press Y to tell her what you found."],
     ],
   ),
   chapter(
@@ -41,18 +42,19 @@ export const missions = [
     [
       [
         "build",
-        null,
-        "G gathers fallen wood. Find level ground and press B twice to build a shelter.",
+        [8,-24.2],
+        "Aama has offered you shelter. Walk through the front door of her house.",
+        null,"Aama made room for me at home. We can stay here while the village recovers."
       ],
       [
         "fire",
-        "site",
-        "Gather stone and branches with G. Press T by your shelter to build a fire.",
+        [8.48,-25.18],
+        "Step up to the kitchen chulo and press Y to tend the embers with Aama’s firewood."
       ],
       [
         "dry",
-        "fire",
-        "Stand 2 m from the lit fire for 6 seconds to dry your clothes. T adds fuel.",
+        [8.48,-25.18],
+        "Warm yourself by Aama’s chulo and listen to what happened the night of the flood."
       ],
     ],
   ),
@@ -69,7 +71,7 @@ export const missions = [
         home,
         "Share a cooked meal with the stranded families.",
         { cooked: 1 },
-        "Aama keeps the best millet for seed. Eating it now means an empty terrace next season.",
+        "Sanu and Rupa shared our porridge with their children. The seed grain is safe. Rupa saw Baje heading toward the bridge.",
       ],
     ],
   ),
@@ -243,8 +245,8 @@ export const missions = [
       ],
       [
         "camp",
-        "fire",
-        "Protect camp. Return to the hearth and keep it burning for 8 seconds. T adds wood.",
+        [8.48,-25.18],
+        "Take shelter at Aama’s chulo for 8 seconds. You can also keep your own campfire burning.",
       ],
     ],
   ),
@@ -322,6 +324,7 @@ export const missions = [
 const xy = (o) => o && [o.x, o.z];
 export const valid = (s) =>
   s &&
+  (s.foodPhase===undefined||[1,2].includes(s.foodPhase)) &&
   Number.isInteger(s.i) &&
   s.i >= 0 &&
   s.i <= steps.length &&
@@ -346,6 +349,14 @@ export function expedition(storage, ui) {
     rowed = 0;
   const current = () => steps[s.i],
     stage = () => (current() ? missions.indexOf(current().m) : missions.length);
+  // Keep the original three stage IDs so older saves resume at the same point.
+  function kitchen(p){
+    const d=ui.aamaHouse;
+    if(!d)return {};
+    const u=p.x-d.x,v=p.z-d.z;
+    const inside=u> -5.4&&u<2&&Math.abs(v)<1.45&&Math.abs(p.y-d.y)<1;
+    return {inside,near:inside&&Math.hypot(u-.48,v+.18)<1.02};
+  }
   function objective(p, b, c) {
     const a = current();
     if (!a)
@@ -356,6 +367,18 @@ export function expedition(storage, ui) {
         progress: 1,
       };
     let { desc, point: target, cost, name, m } = a;
+    if(name==="meal"&&ui.startFood){
+      const phase=s.foodPhase||0, family=phase===1?"Sanu":"Rupa",d=ui.aamaHouse;
+      const target=phase?[phase===1?16.8:21.4,-13.7]:[8.48,-25.18];
+      const distance=Math.hypot(p.x-target[0],p.z-target[1]);
+      const ready=!b.aboard&&(phase?distance<2.45&&Math.abs(p.y-(ui.cinematicActor?.(family)?.position.y??p.y))<1.6:
+        d&&p.x>d.x-.42&&p.x<d.x+1.18&&Math.abs(p.z-d.z+.18)<.79&&Math.abs(p.y-d.y-.16)<.35);
+      return {title:m.title,target,distance,progress:phase/3,
+        destination:phase?family+" · family shelter":"Aama’s chulo",
+        desc:phase?"Take the warm millet porridge to "+family+" and the children at the pavilion.":"Press K at Aama’s chulo to cook porridge for two households. Aama has set aside millet and water.",
+        detail:phase?(phase-1)+" / 2 families fed · "+(3-phase)+" portions left · Y Share":"K Cook the village meal · J Journal",
+        interaction:ready?(phase?"Y Serve "+family+"’s family":"K Cook with Aama"):""};
+    }
     let destination=missionDestination[name]||m.title;
     if(alpineSteps.includes(name)){target=villageDeparture;destination="Departure for Gokyo";desc="Return to the departure marker and press Y to resume the Himalayan expedition.";}
     if (typeof target === "string")
@@ -372,7 +395,7 @@ export function expedition(storage, ui) {
     if(name==="thread"&&!c.crossed){
       target=c.bridge?[61,-82]:[36,-82];
       destination=c.bridge?"East bridge landing":"West bridge landing · rope and repair";
-      desc=c.bridge?"Walk from the west landing across the repaired bridge. Look for Harka’s blue thread.":"Bir and Tara will help. Gather 10 wood with G, take the rope at the west landing with G and press R to repair.";
+      desc=c.bridge?"Walk from the west landing across the repaired bridge. Look for Harka’s blue thread.":"Bir and Tara will help. Fell trees for 10 wood with G, take the rope at the west landing with G and press R to repair.";
       detail=c.bridge?"Cross on foot":Math.min(10,c.wood)+"/10 wood · "+(c.rope||0)+"/2 rope";
     }
     const rawFood=!!(c.meat||c.eggs||c.milk||c.millet&&c.water);
@@ -388,8 +411,12 @@ export function expedition(storage, ui) {
           : "Collect eggs, milk or millet, or follow the marker west to hunt. G harvests meat.";
       detail = (c.cooked??0)+"/"+cost.cooked+" cooked meals";
     }
-    if (name === "build") detail = c.wood + " / 10 wood";
-    if (name === "fire") detail = "3 wood + 3 stone";
+    if(name==="build")detail="Walk inside · the door opens automatically";
+    if(name==="fire")detail="Y Tend chulo · family firewood";
+    if(name==="camp"&&c.fire&&!kitchen(p).inside){
+      target=xy(c.fire);destination="Your campfire";
+      desc="Keep your campfire burning for 8 seconds with T, or warm up at Aama’s chulo.";
+    }
     if (name === "repair" && !b.aboard && c.cooked < 2) {
       desc =
         "Pack 2 cooked meals for the far villages. Patch the boat with Y before boarding.";
@@ -414,11 +441,11 @@ export function expedition(storage, ui) {
     if (name === "escort")
       detail = "Baje · " + Math.round(ui.gap || 0) + " m behind";
     const distance = target ? Math.hypot(p.x - target[0], p.z - target[1]) : 0;
-    const nonInteract=["build","fire","row","escort","dry","listen","camp"];
+    const nonInteract=["build","row","escort","dry","listen","camp"];
     const canAfford=!cost||Object.entries(cost).every(([k,v])=>(c[k]??0)>=v);
     const atSpeaker=!speaker||distance<=2.65&&Math.abs(p.y-speaker.y)<1.75;
-    const canInteract=!!target&&!b.aboard&&!nonInteract.includes(name)&&!(name==="thread"&&!c.crossed)&&!(name==="repair"&&(c.cooked??0)<2)&&canAfford&&atSpeaker&&distance<=(name==="cave"?8:4);
-    const hints={expeditionLetter:"Y Read Baje’s expedition journal",expeditionDepart:"Y Travel to Gokyo",returnClue:"Y Show Baje the summit sketch",bag:"Y Inspect Baje\u0027s satchel",aama:"Y Give the bag to Aama",meal:"Y Share a cooked meal",thread:"Y Inspect the blue thread",hut:"Y Search Baje\u0027s hut",tracks:"Y Examine the tracks",prints:"Y Inspect the footprints",maya:"Y Talk to Maya",repair:"Y Patch the rowboat",landing:"Y Deliver the meal",cave:"Y Investigate the opening",ledger:"Y Collect the ledger",water:"Y Clear the spring",plant:"Y Plant the seedlings",rescue:"Y Help the stranded family",grain:"Y Recover the seed baskets",choice:"Y Rescue Dhanraj / X Leave",harka:"Y Help Harka Baje",rebuild:"Y Repair the communal hearth",harvest:"Y Share food at the gathering",dance:"Y Join the gathering"};
+    const canInteract=(name!=="fire"||kitchen(p).near)&&!!target&&!b.aboard&&!nonInteract.includes(name)&&!(name==="thread"&&!c.crossed)&&!(name==="repair"&&(c.cooked??0)<2)&&canAfford&&atSpeaker&&distance<=(name==="cave"?8:4);
+    const hints={fire:"Y Tend Aama’s chulo",expeditionLetter:"Y Read Baje’s expedition journal",expeditionDepart:"Y Travel to Gokyo",returnClue:"Y Show Baje the summit sketch",bag:"Y Inspect Baje\u0027s satchel",aama:"Y Give the bag to Aama",meal:"Y Share a cooked meal",thread:"Y Inspect the blue thread",hut:"Y Search Baje\u0027s hut",tracks:"Y Examine the tracks",prints:"Y Inspect the footprints",maya:"Y Talk to Maya",repair:"Y Patch the rowboat",landing:"Y Deliver the meal",cave:"Y Investigate the opening",ledger:"Y Collect the ledger",water:"Y Clear the spring",plant:"Y Plant the seedlings",rescue:"Y Help the stranded family",grain:"Y Recover the seed baskets",choice:"Y Rescue Dhanraj / X Leave",harka:"Y Help Harka Baje",rebuild:"Y Repair the communal hearth",harvest:"Y Share food at the gathering",dance:"Y Join the gathering"};
     return {
       title: m.title,
       desc,
@@ -437,11 +464,20 @@ export function expedition(storage, ui) {
     if (!a || dt <= 0) return;
     const { name, m, cost } = a,
       o = objective(p, b, c);
-    if(alpineSteps.includes(name))return;
-    if(name==="thread"&&!c.crossed)return;
-    let ok = false;
-    if (name === "build") ok = c.level > 0;
-    else if (name === "fire") ok = !!c.fire;
+    let ok=false;
+    if(name==="meal"&&ui.startFood){
+      const phase=s.foodPhase||0;
+      if(!o.interaction||action!==(phase?"KeyY":"KeyK")||!ui.startFood(phase))return;
+      if(phase<2){s.foodPhase=phase+1;save();return {mission:m,complete:false};}
+      delete s.foodPhase;
+      ok=true;
+    }
+    else if(alpineSteps.includes(name)||(name==="thread"&&!c.crossed))return;
+    else if (name === "build") ok = !b.aboard&&kitchen(p).inside;
+    else if (name === "fire") {
+      ok=action==="KeyY"&&!!o.interaction;
+      if(ok)ui.aamaHouse.heat=Math.max(ui.aamaHouse.heat,120);
+    }
     else if (name === "row") {
       const v = b.root.position;
       if (b.aboard && last) {
@@ -456,11 +492,12 @@ export function expedition(storage, ui) {
     } else if (name === "escort") ok = o.distance < 5 && ui.gap < 6;
     else if (["dry", "camp", "listen"].includes(name)) {
       const listening = name === "listen";
-      timer =
-        o.distance < (listening ? 8 : 3) &&
-        (listening ? !ui.moving : c.fuel > 0 && Math.abs(p.y - c.fire.y) < 2)
-          ? timer + dt
-          : 0;
+      const family=!listening&&!b.aboard&&kitchen(p).near;
+      if(family&&name==="dry"&&ui.startHearth&&!ui.hearthSeen){ui.startHearth();return null;}
+      if(family&&ui.hearthSeen&&name==="dry")timer=6;
+      if(family)ui.aamaHouse.heat=Math.max(12,ui.aamaHouse.heat);
+      const camp=name==="camp"&&c.fire&&c.fuel>0&&Math.abs(p.y-c.fire.y)<2&&Math.hypot(p.x-c.fire.x,p.z-c.fire.z)<3;
+      timer=(listening?o.distance<8&&!ui.moving:family||camp)?timer+dt:0;
       ok = timer >= (listening ? 5 : name === "dry" ? 6 : 8);
     } else {
       if (

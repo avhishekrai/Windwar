@@ -41,13 +41,18 @@ for (const rescue of [true, false]) {
   for (let n = 0; n < 50 && engine.state.stage < 12; n++) {
     const { step } = engine.state;
     if (step === "build") {
-      assert(!update());
-      c.level = 1;
-      c.site = { x: 5, z: 3 };
+      c.wood=c.stone=0;
+      assert(!update());assert.equal(ui.aamaHouse.owner,"Aama");
     }
-    if (step === "fire") {
-      c.fire = { x: 6, z: 3, y: height(6, 3) };
-      c.fuel = 130;
+    if (step==="fire"||step==="dry"){
+      p.set(ui.aamaHouse.x,ui.aamaHouse.y,ui.aamaHouse.z+2);
+      assert(!act(),"Doorway must not count as tending the chulo");
+      assert(!c.fire&&!c.level&&!c.site);
+    }
+    if(step==="meal"){
+      assert(ui.aamaHouse.heat>0);
+      assert.equal(c.wood+c.stone,0);
+      c.wood=20;c.stone=5;
     }
     if (step === "meal") {
       assert(!act());

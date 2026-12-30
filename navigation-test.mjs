@@ -16,6 +16,8 @@ const b={root:{position:{x:0,z:-122.5}},aboard:false},c={wood:14,stone:3,bow:0,a
 const story=expedition(storage,{spend:()=>true});
 assert.equal(story.objective(p,b,c).destination,missionDestination.bag);
 p.x=2;p.z=-9;story.act("KeyY");story.update(.05,p,b,c);
+assert.equal(story.state.step,"bag");
+p.x=-2;p.z=-117;story.act("KeyY");story.update(.05,p,b,c);
 assert.equal(story.objective(p,b,c).destination,missionDestination.aama);
 p.x=9;p.z=-21;story.act("KeyY");story.update(.05,p,b,c);
 assert.equal(story.objective(p,b,c).destination,missionDestination.build);

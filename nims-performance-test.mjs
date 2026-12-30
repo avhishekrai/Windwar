@@ -34,6 +34,17 @@ performance.undo();
 assert.ok(arm.quaternion.angleTo(q)<1e-6&&right.quaternion.angleTo(rq)<1e-6);
 for(let i=0;i<80;i++)performance.update(1/60,{talking:false});
 assert.ok(actor.userData.dialoguePose.jaw<.001);
+let silentGesture=0;
+for(let i=0;i<155;i++){
+ performance.undo();
+ const pose=performance.update(1/60,{talking:false,gesturing:true,time:i/60,features:[0,0,0,.35],lineIndex:0});
+ assert.ok(pose.jaw<.001,"caption-only dialogue must not mime nonexistent speech");
+ silentGesture=Math.max(silentGesture,arm.quaternion.angleTo(q),right.quaternion.angleTo(rq));
+}
+assert.ok(silentGesture>.05,"silent subtitles retain presentation gestures");
+performance.undo();
+performance.update(.05,{talking:false,gesturing:true,features:[0,0,0,.35],time:.7,climbing:true});
+assert.equal(actor.userData.dialoguePose.gesture,0);
 performance.update(.05,{talking:true,features:[1,.5,.5,1],time:.7,climbing:true});
 assert.equal(actor.userData.dialoguePose.gesture,0);assert.ok(arm.quaternion.angleTo(q)<1e-6);
 console.log("15 speech timelines, localized mouth vertices",performance.touched,"max jaw",maxJaw.toFixed(2),"gesture",maxGesture.toFixed(2),"radians; idle and climbing safe");

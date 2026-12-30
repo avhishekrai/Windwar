@@ -37,7 +37,7 @@ export function openingFrame(scene,t,world,hero,aama){
  if(scene.story==="intro"){
   // Four spatially distinct shots, cut under brief black transitions. Their
   // coordinates are on the actual existing map, not substituted video stills.
-  fade=fadeAt(t,[0,6.5,11.5,22.8,29.8]);
+  fade=fadeAt(t,[0,6.5,11.5,17.8,22.8,29.8]);
   if(t<6.5){
    const u=smooth(t/6.5);
    position=path(world,lerp(16,10,u),lerp(17,12,u),lerp(11,9,u));
@@ -46,14 +46,19 @@ export function openingFrame(scene,t,world,hero,aama){
    const u=smooth((t-6.5)/5);
    position=local(anchor,lerp(.8,.25,u),lerp(1.72,1.59,u),lerp(3.4,2.6,u));
    focus=local(anchor,0,1.35,0);fov=46;
-  }else if(t<22.8){
-   const u=smooth((t-11.5)/11.3);
+  }else if(t<17.8){
+   const u=smooth((t-11.5)/6.3);
    position=new V(lerp(33,42,u),lerp(29,25,u),lerp(-65,-68,u));
    focus=new V(49,16.1,-82);fov=49;label="BLUE THREAD BRIDGE";
+  }else if(t<22.8){
+   const u=smooth((t-17.8)/5);
+   position=path(world,lerp(-1,3.4,u),lerp(-8,-13,u),lerp(2.75,1.32,u));
+   focus=path(world,7,-17,.56);fov=53;label="UDHAULI  /  AFTER THE FLOOD";
   }else if(t<29.8){
    const u=smooth((t-22.8)/7);
-   position=path(world,lerp(1,6,u),lerp(-9,-12,u),lerp(7,5.8,u));
-   focus=new V(9,32,-22);fov=56;label="UDHAULI COURTYARD";
+   position=path(world,lerp(-8,-3.14,u),lerp(-123,-119.4,u),lerp(5,1.17,u));
+   position.y=Math.max(position.y,1.14);
+   focus=path(world,-2,-118,.28);fov=49;label="ALDER LAKE  /  THE WATERLINE";
   }else{
    const u=smooth((t-29.8)/5.2);
    position=local(anchor,lerp(-4.5,-1.5,u),lerp(3.4,2.3,u),lerp(-6.0,-4.2,u));
@@ -73,6 +78,15 @@ export function openingFrame(scene,t,world,hero,aama){
   position.y=speaker.y+(first?1.40:1.62);
   focus=speaker.clone().add(new V(0,first?1.37:1.57,0));
   fov=44;fade=fadeAt(t,[0,9.04]);label=first?"AAMA":"KIRAN";
+  if(t>=13.25&&t<16.65){
+   // An insert shows the wet satchel and the two actors instead of
+   // hiding the discovery behind a static portrait.
+   const axis=other.clone().sub(a);axis.y=0;if(axis.lengthSq()<.01)axis.set(0,0,1);axis.normalize();
+   const across=new V(axis.z,0,-axis.x),k=smooth((t-13.25)/3.4);
+   focus=a.clone().addScaledVector(axis,.48).add(new V(0,1.17,0));
+   position=focus.clone().addScaledVector(across,lerp(2.24,1.84,k)).addScaledVector(axis,.20);position.y=focus.y+.37;
+   fov=50;fade=fadeAt(t,[13.25,16.65]);label="BAJE’S SATCHEL";
+  }else if(t>=16.65)fade=fadeAt(t,[16.65]);
  }
  // Above terrain. Close conversational cameras avoid a too-high generic
  // orbit; the terrain clearance is small enough to keep eye-level framing.

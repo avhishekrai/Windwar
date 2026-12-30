@@ -1,3 +1,7 @@
+import {forestTeacher,drumPerformance} from "./forestTeacher.js";
+import {hairMotion} from "./hairMotion.js";
+import {garment} from "./garment.js";
+import {rainStrength} from "./weatherUniforms.js";
 import {bedRoutine,recline,sleepDuration} from "./bedtime.js";
 import { sculpt, faceMaterial } from "./portraits.js";
 import {installSpeechMorph} from "./facialExpressions.js";
@@ -5,6 +9,7 @@ import { prayerGesture } from "./shrine.js";
 import { joinedHands } from "./prayerPose.js";
 import { dress, identity, blouse } from "./wardrobe.js";
 import * as T from "three";
+import {palmInHand,solveOarGrip} from "./rowingGrip.js";
 import { applyRailGrip } from "./bridgeBalance.js";
 const V = T.Vector3,
   Q = T.Quaternion;
@@ -121,7 +126,8 @@ function childSkin(mat,profile){
   };
 }
 export function villagerRig(hero, root, index, role, actor) {
-  const profile = identity(index),
+  const guest=role==="Village jhakri";
+  const profile = guest?{...identity(index),tint:0x914734}:identity(index),
     { woman, elder, tint, id, age, child } = profile;
   const model = new T.Group();
   root.add(model);
@@ -130,7 +136,8 @@ export function villagerRig(hero, root, index, role, actor) {
   model.scale.set(size * (child?.87:woman ? 0.92 : 1.02), size, size);
   const mats = materials(tint, index % 3 !== 1, elder);
   if(child){childSkin(mats.Body3,profile);delete mats.Hair;}
-  else if (!profile.spirit)
+  else if(profile.spirit){delete mats.Hair;delete mats.Shoes;mats.Body3.color.setHex(0xedb183);faceMaterial(mats.Body3,texture("/kirat-faces.jpg"),{id:9,elder:true});}
+  else
     faceMaterial(mats.Body3, texture("/kirat-faces.jpg"), profile.portrait!=null?{...profile,id:profile.portrait}:profile);
   blouse(mats.Jacket, woman);
   mats.Jeans.map = null;
@@ -164,7 +171,9 @@ export function villagerRig(hero, root, index, role, actor) {
     part.name = name;
     if(!profile.spirit&&role!=="Dancer"&&["Body3","Mouth1"].includes(name)){installSpeechMorph(part.geometry,1.662,.055);part.updateMorphTargets();speechParts.push(part);}
     part.bind(rig, source.bindMatrix);
-    part.frustumCulled = false;
+    // Conservative entire-body envelope covers all skeletal poses and avoids drawing NPCs behind the camera.
+    part.boundingSphere=new T.Sphere(new V(0,.85,0),2.25);
+    part.frustumCulled=true;
     part.castShadow = part.receiveShadow = true;
 
     if (["Hair", "Eyebrows", "Eye", "Mouth1"].includes(name))
@@ -196,6 +205,7 @@ export function villagerRig(hero, root, index, role, actor) {
   };
   const head = frame(b.head),
     neck = frame(b.neck_01);
+  if(profile.spirit)return forestTeacher(root,model,b,frame,head,mixer,idle,walk);
   const hair = fabric(elder ? 0x665b50 : 0x201b19);
   b.head.scale.set(
     child?1.19:woman ? 0.96 : 1.055,
@@ -203,12 +213,13 @@ export function villagerRig(hero, root, index, role, actor) {
     child?1.15:1 + (index % 3) * 0.032,
   );
   mesh(head, sphere, hair, 0, 0.145, 0.031, 0.105, 0.091, 0.127);
-  mesh(head, sphere, hair, 0, 0.082, -0.032, 0.103, 0.104, 0.068);
+  const nape=mesh(head, sphere, hair, 0, 0.082, -0.032, 0.103, 0.104, 0.068);
+  const ties=child?[nape]:[];
   if(child&&woman){
     // Rounded pigtails and soft cloth ties distinguish these young residents.
-    for(const side of [-1,1]){mesh(head,sphere,hair,side*.093,.092,-.09,.046,.076,.055);mesh(head,sphere,fabric(tint),side*.099,.065,-.10,.046,.016,.043);}
+    for(const side of [-1,1]){ties.push(mesh(head,sphere,hair,side*.093,.092,-.09,.046,.076,.055),mesh(head,sphere,fabric(tint),side*.099,.065,-.10,.046,.016,.043));}
   }else if (woman) {
-    mesh(head, sphere, hair, 0, 0.08, -0.115, 0.079, 0.079, 0.07);
+    ties.push(mesh(head, sphere, hair, 0, 0.08, -0.115, 0.079, 0.079, 0.07));
     for (const side of [-1, 1]) {
       mesh(head, sphere, hair, side * 0.088, 0.092, 0.003, 0.023, 0.079, 0.065);
       details.push(
@@ -227,7 +238,15 @@ export function villagerRig(hero, root, index, role, actor) {
     }
   }
   dress(profile, rig, model, head, neck, mesh, details);
+  if(guest){
+    model.scale.setScalar(size);
+    return drumPerformance(root,model,b,mixer,idle,walk,true);
+  }
 
+  const locks=hairMotion(root,head,model.getObjectByName("Hair"),{cap:hair,ties,seed:index});
+  const hem=model.children.find(o=>o.name==="Gunyu"||o.name==="Daura hem");
+  const drape=hem&&garment(hem,root,hem.name);
+  let dampness=0;
   const basket = new T.Group();
   model.add(basket);
   const wicker = fabric(0xaa7139),
@@ -287,6 +306,9 @@ export function villagerRig(hero, root, index, role, actor) {
       1,
       1,
     );
+  const hammer=new T.Group();hammer.name="Repair hammer";model.add(hammer);hammer.visible=false;
+  mesh(hammer,new T.CylinderGeometry(.014,.018,.27,10),wood,0,.105,0,1,1,1);
+  mesh(hammer,new T.BoxGeometry(.12,.066,.068),new T.MeshStandardMaterial({color:0x62686b,metalness:.7,roughness:.46}),0,.249,0,1,1,1);
   const up = new V(0, 1, 0),
     right = new V(1, 0, 0),
     left = new V(),
@@ -335,7 +357,12 @@ export function villagerRig(hero, root, index, role, actor) {
     lastPose = [];
   const bedtime=bedRoutine(root,b,model.getObjectByName("Shoes"));
   let seated=0,sleepTime=0;
-  return function animate(dt, t, speed, work, distance, pot, bridge,speech=0) {
+  return function animate(dt, t, speed, work, distance, pot, bridge,speech=0,indoor=false) {
+    if(distance<18)locks(dt,{covered:!!indoor,resting:work==="sleep"});
+    if(drape && distance<26){
+      dampness=T.MathUtils.damp(dampness,indoor?0:rainStrength.value,indoor?.08:.45,dt);
+      drape(dt,{covered:!!indoor,wet:dampness,resting:work==="sleep"||work==="sit"});
+    }
     for(const part of speechParts){const i=part.morphTargetDictionary.speech;part.morphTargetInfluences[i]=T.MathUtils.damp(part.morphTargetInfluences[i]||0,speech,20,dt);}
     for (const [bone, q] of lastPose) bone.quaternion.copy(q);
     lastPose.length = 0;
@@ -395,7 +422,7 @@ export function villagerRig(hero, root, index, role, actor) {
                   ? 0.09
                   : 0) * effort;
     rotate(b.spine_02, right, lean + (elder ? 0.07 : 0));
-    seated=T.MathUtils.damp(seated,work==="sit"?1:0,6,dt);
+    seated=T.MathUtils.damp(seated,work==="sit"||work==="doze"?1:0,6,dt);
     model.position.y=-(.92*size-(child?.15:.51))*seated;
     if(seated>.003){
       rotate(b.spine_02,right,.14*seated);
@@ -413,6 +440,7 @@ export function villagerRig(hero, root, index, role, actor) {
     const sitting=T.MathUtils.smoothstep(sleepTime,.12,1.06);
     const lying=recline(sleepTime);
     model.position.x=model.position.z=0;
+    if(work==="doze"){model.position.z=-.43*seated;model.position.y+=.14*seated;rotate(b.head,right,.27*seated+.015*Math.sin(t*1.9));}
     if(sleepTime>0){
       const shift=root.userData.bedOffset||0;
       model.position.x=shift*(sitting*.6+lying*.4);
@@ -551,6 +579,21 @@ export function villagerRig(hero, root, index, role, actor) {
         line.quaternion.setFromUnitVectors(up, axis.normalize());
       }
     }
+    const repair=root.userData.floodRepair;hammer.visible=work==="repair"&&!!repair;
+    if(hammer.visible){
+      // Alternate lifting, a firm short strike, and recovery. Left palm
+      // braces the plank while the right palm tracks the hammer handle.
+      const phase=(t*1.65)%1,raise=T.MathUtils.smoothstep(phase,0,.46),strike=T.MathUtils.smoothstep(phase,.46,.75),release=T.MathUtils.smoothstep(phase,.77,1);
+      const lifted=raise*(1-strike),hit=strike*(1-release);
+      const front=new V(0,0,1).applyQuaternion(base),across=new V(1,0,0).applyQuaternion(base);
+      const direction=front.clone().multiplyScalar(.69).addScaledVector(up,.62+lifted*.65).normalize();
+      const target=repair.contact.clone().addScaledVector(up,-.055+.22*lifted).addScaledVector(across,-.06).addScaledVector(direction,-.23*size).addScaledVector(front,-.16*(1-hit));
+      solveOarGrip(b,"r",target,across,model);
+      solveOarGrip(b,"l",repair.contact.clone().addScaledVector(across,.25).addScaledVector(up,-.06).addScaledVector(front,-.08),up,model);
+      hammer.position.copy(model.worldToLocal(b.hand_r.localToWorld(palmInHand("r"))));
+      hammer.quaternion.setFromUnitVectors(up,direction.clone().applyQuaternion(model.getWorldQuaternion(new Q()).invert()));
+      root.userData.repairPose={phase,hit,contact:repair.contact.toArray()};
+    }else delete root.userData.repairPose;
     toy.visible=!!playing;if(playing){model.worldToLocal(b.hand_r.getWorldPosition(hand));model.worldToLocal(b.hand_l.getWorldPosition(left));toy.position.lerpVectors(hand,left,.5);toy.position.z+=.035;}
     mealBowl.visible=eating;if(eating){mealBowl.position.copy(model.worldToLocal(b.hand_l.getWorldPosition(left)));mealBowl.position.y+=.025;}
     basket.visible = carry || bracing;
