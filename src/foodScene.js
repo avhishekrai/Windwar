@@ -86,7 +86,24 @@ export function stageFood(world,hero,ui,clip){
   if(cook){d.heat=Math.max(d.heat,80);d.playerCooking=true;light.intensity=1.04+.11*Math.sin(t*14)}
   const i=cuts.findLastIndex(c=>t>=c[0]),[start,eye,look,fov]=cuts[i],focus=at(...look);
   return {position:at(...eye).lerp(focus,.08*ease(t,start,cuts[i+1]?.[0]??clip.duration)),focus,fov,
-    fade:1-ease(t,0,.78)+ease(t,clip.duration-.95,clip.duration),label:t<1.65?clip.title:""};
+    fade:1-ease(t,0,cook?.32:.78)+ease(t,clip.duration-.95,clip.duration),label:t<1.65?clip.title:""};
+ }
+ // All porridge camera marks look into opaque kitchen walls. Keep the
+ // outdoor world simulating but omit it from these colour and shadow passes.
+ // Restore visibility immediately, including on a failed render or a skip.
+ const hidden=[];
+ function renderKitchen(render){
+  const mother=ui.cinematicActor?.("Aama");
+  for(const child of world.scene.children){
+   if(!child.visible||child.isLight||child.isCamera||child===hero.root||
+      child===mother||child===group||child===d.house||child===d.hinge||
+      child===ui.storySpoon)continue;
+   child.visible=false;hidden.push(child);
+  }
+  try{render()}finally{
+   for(const child of hidden)child.visible=true;
+   hidden.length=0;
+  }
  }
  function stop(){
   reset();ui.restorePose=prior;
@@ -95,5 +112,5 @@ export function stageFood(world,hero,ui,clip){
   group.removeFromParent();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});light.dispose();
   ui.food=null;
  }
- return {frame,pose,stop,place,cast:[clip.name,...(clip.children||[])]};
+ return {frame,pose,stop,place,renderKitchen:cook?renderKitchen:null,cast:[clip.name,...(clip.children||[])]};
 }

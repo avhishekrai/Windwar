@@ -1,3 +1,4 @@
+import {validBoatSave} from "./boatSave.js";
 import * as T from "three";
 import {metalMaterial,outdoorPBR} from "./pbrMaterials.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -248,13 +249,27 @@ export function rowboat(world, hero) {
   const { root, oars } = build();
   world.scene.add(root);
   root.position.set(0, 0, -122.5);
-  let yaw = -0.88,
+  let yaw = 0,
     phase = 0,
     speed = 0,
     oarDrive = [0,0];
+  const clear = (x, z, a) => {
+        for (let dz of [-2, -1, 0, 1, 2]) {
+          const u = x + Math.sin(a) * dz,
+            v = z + Math.cos(a) * dz;
+          if (
+            world.sample(u, v).h > -0.39 ||
+            world.blocked(u, -0.27, v, Math.abs(dz) === 2 ? 0.25 : 0.79, 0.85)
+          )
+            return false;
+        }
+        return true;
+      };
   const boat = {
     root,
     aboard: false,
+    snapshot(){return {version:1,x:root.position.x,z:root.position.z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),aboard:boat.aboard};},
+    restore(v){if(!validBoatSave(v)||!clear(v.x,v.z,v.yaw))return false;root.position.set(v.x,0,v.z);yaw=v.yaw;root.rotation.set(0,yaw,0);speed=phase=0;oarDrive=[0,0];boat.aboard=false;root.updateMatrixWorld(true);return true;},
     canBoard(p) {
       return (
         Math.hypot(p.x - root.position.x, p.z - root.position.z) < 3.85 &&
@@ -291,18 +306,6 @@ export function rowboat(world, hero) {
       const thrust=(oarDrive[0]+oarDrive[1])*.5;
       const steer=oarDrive[1]-oarDrive[0];
       const next=yaw+steer*dt*1.18;
-      const clear = (x, z, a) => {
-        for (let dz of [-2, -1, 0, 1, 2]) {
-          const u = x + Math.sin(a) * dz,
-            v = z + Math.cos(a) * dz;
-          if (
-            world.sample(u, v).h > -0.39 ||
-            world.blocked(u, -0.27, v, Math.abs(dz) === 2 ? 0.25 : 0.79, 0.85)
-          )
-            return false;
-        }
-        return true;
-      };
       if (Math.abs(steer)>.001 && clear(root.position.x, root.position.z, next)) yaw = next;
       speed = T.MathUtils.damp(
         speed,

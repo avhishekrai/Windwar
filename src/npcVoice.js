@@ -1,4 +1,5 @@
-// Local, pre-recorded Nepali speech. A single Opus sprite is decoded once;
+import {voiceSpatial} from './spatialAudio.js';
+// Local, pre-recorded Nepali speech. A single Opus sprite is decoded once.
 // AudioBufferSourceNode enforces clip boundaries even when rendering slows.
 const FEMALE=new Set(["Aama","Maya","Sumi","Mira","Lakeside elder","Tara","Pema","Dipa"]);
 export function voiceEntry(entries,speaker,en){
@@ -48,12 +49,13 @@ export function createNpcVoice({slider,ui,overlay,canvas,fetcher=globalThis.fetc
   if(gain){try{gain.disconnect()}catch{};gain=null;}
   if(pan){try{pan.disconnect()}catch{};pan=null;}
   if(current)ui.endNpcChat?.(current.speaker);
-  current=null;ui.npcSpeech=null;overlay?.hide();diagnostic("idle");
+  current=null;ui.npcSpeech=null;overlay?.hide();diagnostic("idle");if(canvas?.dataset)canvas.dataset.npcVoiceVolume="0";
  }
  function speak(conv){
   if(!conv?.speaker||!conv?.en)return false;
   if(current?.speaker===conv.speaker&&current.en===conv.en)return true;
   stop();
+  ui.stopVillageChatter?.();
   // KeyY itself is a trusted activation; warm-up also starts at title click.
   const ready=unlock(),token=activeSerial;
   current={...conv,entry:voiceEntry(entries,conv.speaker,conv.en),elapsed:0,started:null,audible:false};
@@ -67,7 +69,7 @@ export function createNpcVoice({slider,ui,overlay,canvas,fetcher=globalThis.fetc
    if(!Number.isFinite(offset)||offset<0||!Number.isFinite(duration)||duration<=0){current.started=-1;current.elapsed=0;return;}
    try{
     const node=context.createBufferSource();source=node;node.buffer=buffer;
-    gain=context.createGain();gain.gain.value=volume();
+    gain=context.createGain();gain.gain.value=0;
     if(context.createStereoPanner){pan=context.createStereoPanner();node.connect(gain).connect(pan).connect(context.destination);}
     else node.connect(gain).connect(context.destination);
     current.started=context.currentTime;current.duration=duration;current.audible=true;
@@ -81,7 +83,7 @@ export function createNpcVoice({slider,ui,overlay,canvas,fetcher=globalThis.fetc
  function update(dt,player,blocked=false,az=0){
   if(!current)return false;
   const pos=current.position;
-  if(blocked||(pos&&player&&Math.hypot(pos.x-player.x,pos.y-player.y,pos.z-player.z)>5.25)){stop();return false;}
+  if(blocked||(pos&&player&&Math.hypot(pos.x-player.x,pos.y-player.y,pos.z-player.z)>13)){stop();return false;}
   current.elapsed+=Math.max(0,Math.min(dt||0,.5));
   let t=0,amount=0;
   if(current.audible&&context){
@@ -89,10 +91,11 @@ export function createNpcVoice({slider,ui,overlay,canvas,fetcher=globalThis.fetc
    if(t>=current.duration){stop();return false;}
    amount=voiceEnvelope(current.entry,t);diagnostic("playing",t);
    if(gain){
-    const dx=pos&&player?pos.x-player.x:0,dz=pos&&player?pos.z-player.z:0;
-    const d=Math.hypot(dx,dz);
-    gain.gain.setTargetAtTime(volume()*Math.max(.48,1-Math.max(0,d-1.5)*.14),context.currentTime,.06);
-    pan?.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,(dx*Math.cos(az)-dz*Math.sin(az))/Math.max(2,d)*.65)),context.currentTime,.1);
+    const spatial=pos&&player?voiceSpatial(pos,player,az,1.5,10):{level:1,pan:0};
+    const level=volume()*spatial.level;
+    gain.gain.setTargetAtTime(level,context.currentTime,.18);
+    if(canvas?.dataset)canvas.dataset.npcVoiceVolume=level.toFixed(4);
+    pan?.pan.setTargetAtTime(spatial.pan,context.currentTime,.18);
    }
   }else{
    if(current.started===null&&current.elapsed>5){current.started=-1;current.elapsed=0;diagnostic("subtitles");}

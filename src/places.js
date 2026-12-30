@@ -1,3 +1,4 @@
+import {progressStorage} from "./climbPractice.js";
 import {trekWaypoints,viewpointSite,summitApproachSite} from "./gokyoRoute.js";
 import {alpineSites} from "./himalaya.js";
 import {landmarks} from "./valleyMap.js";
@@ -123,7 +124,7 @@ export function places(world, ui, photo) {
   const journal = document.getElementById("journal"),
     prompt = document.getElementById("prompt");
   let visited=new Set(),active,notice=0;
-  try{const saved=JSON.parse(localStorage.getItem("windward.sites")||"[]");if(Array.isArray(saved))visited=new Set(saved.filter(v=>typeof v==="string"));}catch{}
+  try{const saved=JSON.parse(progressStorage().getItem("windward.sites")||"[]");if(Array.isArray(saved))visited=new Set(saved.filter(v=>typeof v==="string"));}catch{}
   ui.discoveredSites=()=>[...visited];
   addEventListener("keydown", (e) => {
     if (
@@ -143,7 +144,7 @@ export function places(world, ui, photo) {
       active = found;
       if (found && !visited.has(found[0])) {
         visited.add(found[0]);
-        try{localStorage.setItem("windward.sites", JSON.stringify([...visited]));}catch{}
+        try{progressStorage().setItem("windward.sites", JSON.stringify([...visited]));}catch{}
         notice = found === sites[0] ? 0 : 3;
       }
       journal.textContent =
@@ -158,10 +159,10 @@ export function places(world, ui, photo) {
       (ui.chore?.climb?"Everest · South Ridge":p.y > 280
         ? "The High Divide"
         : Math.hypot(p.x, p.z) > 3920
-          ? "Gokyo Highlands"
+          ? "Himalayan Highlands"
           : p.y < 0
             ? "Stillwater"
-            : "Gokyo Valley");
+            : world.alpineTrek?"Gokyo Valley":"Kirat Foothills");
     if (!found) notice = 0;
     notice -= dt;
     prompt.textContent =

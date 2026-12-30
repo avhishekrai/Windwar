@@ -4,6 +4,7 @@ import {installCuttableTree} from "./treeFelling.js";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {solveOarGrip,solveToolGrip,palmInHand} from "./rowingGrip.js";
 import {waterLevel} from "./land.js";
+import {waterFetchPose,scoopTarget,vesselHandle} from "./waterFetchPose.js";
 const V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ease=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp;
 export const waterCapacity=8,waterFill=4,woodYield=6,woodRespawn=600000;
@@ -85,7 +86,8 @@ function basin(parent){
  const spout=cylinder(parent,.017,.021,.17,mats.brass,0,.76,-.33,10);spout.rotation.x=Math.PI/2;
  const stream=cylinder(parent,.011,.016,.22,mats.water,0,.625,-.247,9);stream.castShadow=false;
  const marker=torus(parent,.075,.005,mats.water,0,.493,-.247);marker.castShadow=false;
- return {water,marker};
+ const ripple=torus(parent,.18,.004,mats.water,0,.493,0);ripple.name="Vessel water ripple";ripple.castShadow=false;ripple.visible=false;
+ return {water,marker,ripple};
 }
 function axeModel(parent,mining=false){
  const a=new T.Group();a.name=mining?"Mining pickaxe":"Woodcutting axe";parent.add(a);
@@ -135,7 +137,7 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
  const stations=[];
  for(const kind of ["wood","stone","water"])for(const [id,x,z] of workSites[kind]){
   const node=new T.Group();node.name=kind==="wood"?"Timber tree":kind==="stone"?"Stone outcrop":"Village water stand";node.position.set(x,height(x,z),z);scene.add(node);
-  let model;if(kind!=="water")model=resource(node,kind,stations.length);else {model=basin(node);batch(node,[model.water,model.marker]);}
+  let model;if(kind!=="water")model=resource(node,kind,stations.length);else {model=basin(node);batch(node,[model.water,model.marker,model.ripple]);}
   const site={id,kind,node,p:node.position,rad:kind==="wood"?.36:.61,...model};
   stations.push(site);
   // Small obstacle only at this new prop, never on the trail itself.
@@ -147,9 +149,10 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
  const chips=Array.from({length:9},(_,i)=>{const m=piece(props,box,mats.grain,0,0,0,.015,.008,.03+i*.002);m.visible=false;return m});
  axe.visible=pick.visible=pail.root.visible=props.visible=false;
  const joints=["spine_02","spine_03","neck_01","head","upperarm_l","lowerarm_l","hand_l","upperarm_r","lowerarm_r","hand_r"].map(n=>b[n]).filter(Boolean);
- const saved=joints.map(()=>new Q());let posed=false,job=null;
+ const saved=joints.map(()=>new Q());let posed=false,job=null,restoreWater=null;
  function restoreLocal(){
   if(!posed)return;
+  restoreWater?.();restoreWater=null;
   hero.visual?.setHaft?.(false);
   joints.forEach((bone,i)=>bone.quaternion.copy(saved[i]));
   hero.setVisualGrip?.("r",0);hero.setVisualGrip?.("l",0);posed=false;
@@ -165,12 +168,14 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
   return !world.blocked?.(x,h+.22,z,.29,1.45)&&!world.personBlocked?.(root.position.x,root.position.z,x,h+.16,z,.29,1.55);
  }
  function approach(site){
-  const p=root.position,angle=Math.atan2(p.x-site.p.x,p.z-site.p.z),r=site.kind==="wood"?1.055:1.03;
+  const p=root.position,angle=Math.atan2(p.x-site.p.x,p.z-site.p.z),r=site.kind==="wood"?1.055:site.kind==="water"?.965:1.03;
   const angles=[0,.35,-.35,.75,-.75,1.25,-1.25,1.57,-1.57,2.1,-2.1,Math.PI];
   const score=d=>Math.abs(height(site.p.x+Math.sin(angle+d)*r,site.p.z+Math.cos(angle+d)*r)-site.p.y)+Math.abs(d)*.055;
-  if(site.kind==="stone")angles.sort((a,b)=>score(a)-score(b));
+  if(site.kind==="stone"||site.kind==="water")angles.sort((a,b)=>score(a)-score(b));
   for(const delta of angles){
    const a=angle+delta,x=site.p.x+Math.sin(a)*r,z=site.p.z+Math.cos(a)*r;
+   // The back of the stand holds the bronze spout and stone support.
+   if(site.kind==="water"&&(Math.cos(a)<-.12||Math.abs(height(x,z)-site.p.y)>.34))continue;
    if(!safe(x,z))continue;
    let clear=true;
    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.22);
@@ -180,7 +185,7 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
  }
  function cancel(){
   if(!job)return;
-  restoreLocal();if(camera&&job.viewBefore){camera.position.copy(job.viewBefore.position);camera.quaternion.copy(job.viewBefore.rotation);camera.updateMatrixWorld(true);}if(job.site.marker)job.site.marker.scale.setScalar(1);if(ui.chore===job)ui.chore=null;job=null;
+  restoreLocal();if(camera&&job.viewBefore){camera.position.copy(job.viewBefore.position);camera.quaternion.copy(job.viewBefore.rotation);camera.updateMatrixWorld(true);}if(job.site.marker)job.site.marker.scale.setScalar(1);if(job.site.ripple)job.site.ripple.visible=false;if(ui.chore===job)ui.chore=null;job=null;
   props.visible=false;axe.visible=pick.visible=false;pail.root.visible=false;
   chips.forEach(c=>c.visible=false);ui.woodWaterHint="";
  }
@@ -211,7 +216,7 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
   const local=(r,h,f)=>p.clone().addScaledVector(right,r).addScaledVector(up,h).addScaledVector(dir,f);
   const t=j.t,weight=ease(t,0,.36)*(1-ease(t,j.end-.42,j.end));
   const rotate=(bone,axis,r)=>{if(!bone)return;const q=axis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new Q()).invert());bone.quaternion.premultiply(new Q().setFromAxisAngle(q,r));};
-  const haft=j.kind!=="water";hero.visual?.setHaft?.(haft);
+  const haft=true;hero.visual?.setHaft?.(haft);
   const grip=(side,target,axis,strength=1)=>{
    if(!b["hand_"+side])return target.clone();
    const bones=["upperarm_","lowerarm_","hand_"].map(k=>b[k+side]),old=bones.map(x=>x.quaternion.clone());
@@ -291,18 +296,31 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
    else j.site.intact.scale.y=1-.10*(n+hit);
    j.site.intact.visible=t<(tree?j.end:4.45);j.site.split.visible=!j.site.intact.visible;
   }else{
-   const dip=ease(t,.28,1.2)*(1-ease(t,2.55,3.12));
-   const lift=ease(t,2.55,3.38);
-   j.crouch=t>.3&&t<3.05;
-   rotate(b.spine_03,right,-.37*dip*weight);
-   rotate(b.neck_01,right,-.13*dip*weight);
-   const target=local(-.13,.94-.16*dip+.23*lift,.30+.37*dip-.11*lift);
-   const palm=grip("r",target,right);
-   grip("l",local(.21,.82+.24*lift-.09*dip,.30+.31*dip),right,.55);
-   pail.root.position.copy(palm).addScaledVector(up,-.367);
-   pail.root.quaternion.setFromAxisAngle(up,Math.atan2(dir.x,dir.z));
-   pail.water.visible=t>1.52;pail.water.position.y=.025+.16*ease(t,1.53,2.54);
-   j.site.marker.scale.setScalar(1+.3*Math.sin(t*7));
+   // Stationary scoop: both shoes stay on the bank, hips lower naturally,
+   // and both gripping palms are solved on the real curved vessel handle.
+   j.crouch=false;restoreWater=waterFetchPose(hero,world,j,t);
+   const yaw=new Q().setFromAxisAngle(up,Math.atan2(dir.x,dir.z));
+   const wanted=scoopTarget(p,j.site.p,dir,t);
+   const r=vesselHandle("r"),l=vesselHandle("l");
+   const rOffset=r.anchor.clone().applyQuaternion(yaw),lOffset=l.anchor.clone().applyQuaternion(yaw);
+   const rAxis=r.tangent.clone().applyQuaternion(yaw),lAxis=l.tangent.clone().applyQuaternion(yaw);
+   const palm=grip("r",wanted.clone().add(rOffset),rAxis,.97);
+   pail.root.position.copy(palm).sub(rOffset);
+   pail.root.quaternion.copy(yaw);
+   const leftTarget=pail.root.position.clone().add(lOffset);
+   const leftPalm=grip("l",leftTarget,lAxis,.9);
+   j.vesselError=pail.root.position.distanceTo(wanted);j.leftGripError=leftPalm.distanceTo(leftTarget);
+   // The pail fills only once its rim actually reaches the basin surface.
+      const mouth=pail.root.position.y+.25,overBasin=flat(pail.root.position,j.site.p)<.285;
+   const elapsed=Math.max(0,t-(j.lastWaterT??t));j.lastWaterT=t;
+   if(overBasin&&mouth<=j.site.p.y+.482+.003)j.waterDwell=(j.waterDwell||0)+elapsed;
+   const fill=ease(j.waterDwell||0,0,.58);
+   pail.root.visible=weight>.985;
+   pail.water.visible=fill>.015;pail.water.position.y=.032+.158*fill;
+   const ripple=j.site.ripple;
+   if(ripple){ripple.visible=t>1.42&&t<3.01&&pail.root.position.y<j.site.p.y+.37;
+    ripple.position.set(-dir.x*.18,.493,-dir.z*.18);
+    ripple.scale.setScalar(1+.22*Math.sin(t*8));}
    chips.forEach(c=>c.visible=false);
   }
  }
@@ -317,6 +335,7 @@ export function woodWater(world,hero,ui,store,save,say,camera=null){
    store.woodCutAt[j.site.id]=Date.now()+woodRespawn;
    ui.missionGather?.(units,j.kind);save();cancel();say("+"+units+" "+j.kind);
   }else{
+   if((j.waterDwell||0)<.4){cancel();say("Could not reach the water safely - approach from the open side");return;}
    const units=Math.min(waterFill,waterCapacity-store.water);
    if(units){store.water+=units;save()}
    cancel();say(units?"+"+units+" water ("+store.water+"/8) - ready for crops":"Water vessel full");

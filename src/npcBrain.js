@@ -94,6 +94,7 @@ export function observeBrain(b,dt,c){
   set("help","Count or sort small baskets");return;
  }
  if(b.danger){set("flee",b.danger.kind);return;}
+ if(c.questWake){set("quest","Answering Kiran at the house");return;}
  if(c.hour<5.5+b.profile.offset*.3||c.hour>=(c.earlyNight?18:19.6)+b.profile.offset*.3){set("sleep","Nightfall");return;}
  if(c.weather>.8+(1-b.profile.caution)*.08){set("shelter","Heavy rain");return;}
  if(c.quest&&c.playerDistance<4){set("quest","A task for Kiran");return;}

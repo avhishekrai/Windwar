@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { guideRoute, guidePoint, station, peak } from "./src/guideRoute.js";
 import { guideClimb } from "./src/guideClimb.js";
+import { AXE_GRIP } from "./src/climbContacts.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { readFileSync } from "node:fs";
@@ -53,17 +54,19 @@ for (let s = station; s < peak + 6; s += 0.075) {
       scene.traverse((o) =>
         assert.ok(o.matrixWorld.elements.every(Number.isFinite)),
       );
-      const hand = model
-        .getObjectByName("mixamorigRightHand")
-        .getWorldPosition(new T.Vector3());
-      assert.ok(
-        scene.getObjectByName("Everest ice axe").position.distanceTo(hand) <
-          0.05,
-      );
+      // The handle is across the fist, not at the wrist joint.
+      const hand = model.getObjectByName("mixamorigRightHand");
+      const palm = hand.localToWorld(new T.Vector3(0,.101/.00945,.039/.00945));
+      const axe = scene.getObjectByName("Everest ice axe");
+      assert(palm.distanceTo(axe.localToWorld(AXE_GRIP.clone()))<.02,"actual guide palm must grip shaft");
+      const contacts=actor.userData.climbContacts;
+      assert(contacts.ropeError<.12,"guide must hold the actual fixed rope");
     }
     rig.undo();
   }
 }
+// Slower technical pitches take longer than the synthetic moving player.
+for(let i=0;i<2400&&!step.done;i++)step=guide.step(guidePoint(peak),dt,true,height);
 assert.ok(step.done);
 assert.equal(step.s, peak);
 console.log("Guide reached summit, holds, resume, full rig and axe passed");

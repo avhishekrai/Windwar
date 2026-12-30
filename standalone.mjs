@@ -117,6 +117,14 @@ for(const file of ["419771.ogg","419772.ogg","419773.ogg","bells.ogg"]){
   source=source.replaceAll(path,()=>"data:audio/ogg;base64,"+clip.toString("base64"));
 }
 console.log("Verified and embedded four forest percussion recordings");
+const feetMedia=JSON.parse(readFileSync("footsteps-media.json","utf8")),feet=readFileSync("dist/"+feetMedia.file);
+assert.equal(createHash("sha256").update(feet).digest("hex"),feetMedia.sha256);assert.ok(source.includes("/footsteps.ogg"));
+source=source.replaceAll("/footsteps.ogg",()=>"data:audio/ogg;base64,"+feet.toString("base64"));
+console.log("Verified and embedded 69 real footstep recordings");
+const natureMedia=JSON.parse(readFileSync("natural-ambience-media.json","utf8")),naturalAudio=readFileSync("dist/"+natureMedia.file);
+assert.equal(createHash("sha256").update(naturalAudio).digest("hex"),natureMedia.sha256);assert.ok(source.includes("/natural-ambience.ogg"));
+source=source.replaceAll("/natural-ambience.ogg",()=>"data:audio/ogg;base64,"+naturalAudio.toString("base64"));
+console.log("Verified and embedded recorded natural ambience and repair tools");
 const wildlifeAudio=JSON.parse(readFileSync("wildlife-audio.json","utf8"));
 for(const {file,sha256} of wildlifeAudio){
  const asset=readFileSync("dist/wildlife-audio/"+file);
@@ -146,7 +154,7 @@ if(existsSync("intro-media.json")){
 // The NPC dialogue sprite and caption/timing manifest also work offline.
 if(existsSync("public/npc-voices.ogg")&&existsSync("public/npc-voices.json")){
  const npcURLs={};
- for(const [file,type] of [["npc-voices.ogg","audio/ogg"],["npc-voices.json","application/json"]]){
+ for(const [file,type] of [["npc-voices.ogg","audio/ogg"],["npc-voices.json","application/json"],["village-chatter.ogg","audio/ogg"],["village-chatter.json","application/json"]]){
   const asset=readFileSync("dist/"+file),original=readFileSync("public/"+file);
   assert.ok(asset.equals(original),file+" changed during build");
   const path="/"+file;assert.ok(source.includes(path),file+" missing from game bundle");

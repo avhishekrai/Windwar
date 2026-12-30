@@ -1,3 +1,5 @@
+import {height,waterLevel} from "./land.js";
+import {withinChulo} from "./standingFloor.js";
 import { huntingGround, wolfHollow } from "./valleyMap.js";
 import {missionDestination} from "./navigation.js";
 import {alpineSteps,trailSteps,villageDeparture,clueText} from "./everestStory.js";
@@ -98,7 +100,7 @@ export const missions = [
       [
         "tracks",
         [-49, -63],
-        "At dusk, follow the lights. Crouch with Ctrl and keep clear of the den.",
+        "Follow the trail lights to the tracks. You can investigate at any time; crouch with Ctrl near the den and leave the wolf family space.",
       ],
       [
         "prints",
@@ -129,7 +131,7 @@ export const missions = [
       [
         "row",
         [-176, -233],
-        "E to board. Row west with W and steer with A / D. Reach the far inlet.",
+        "E to board. W/S row forward/back; A/D steer. Follow the lake waypoints to the far inlet.",
       ],
       [
         "landing",
@@ -325,6 +327,7 @@ const xy = (o) => o && [o.x, o.z];
 export const valid = (s) =>
   s &&
   (s.foodPhase===undefined||[1,2].includes(s.foodPhase)) &&
+  (s.rowed===undefined||(Number.isFinite(s.rowed)&&s.rowed>=0&&s.rowed<=60)) &&
   Number.isInteger(s.i) &&
   s.i >= 0 &&
   s.i <= steps.length &&
@@ -346,7 +349,7 @@ export function expedition(storage, ui) {
   let timer = 0,
     input = "",
     last = null,
-    rowed = 0;
+    rowed = s.rowed??0, rowedSaved=rowed;
   const current = () => steps[s.i],
     stage = () => (current() ? missions.indexOf(current().m) : missions.length);
   // Keep the original three stage IDs so older saves resume at the same point.
@@ -356,6 +359,13 @@ export function expedition(storage, ui) {
     const u=p.x-d.x,v=p.z-d.z;
     const inside=u> -5.4&&u<2&&Math.abs(v)<1.45&&Math.abs(p.y-d.y)<1;
     return {inside,near:inside&&Math.hypot(u-.48,v+.18)<1.02};
+  }
+  const surface=(x,z)=>ui.missionSurface?.(x,z)??Math.max(height(x,z),waterLevel(x,z));
+  function verticalReach(p,target,name){
+    if(!target||!Number.isFinite(p.y))return false;
+    const y=surface(target[0],target[1]);
+    if(name==="cave"||name==="listen")return Math.abs(p.y-surface(p.x,p.z))<3.3&&Math.abs(p.y-y)<10;
+    return Math.abs(p.y-y)<3.2;
   }
   function objective(p, b, c) {
     const a = current();
@@ -367,12 +377,24 @@ export function expedition(storage, ui) {
         progress: 1,
       };
     let { desc, point: target, cost, name, m } = a;
+    // A required resident may be asleep. Guide the player to the accessible
+    // front entrance and wait for the resident's normal get-up/exit animation.
+    // Never ask the player to collide with a bed or advance a sleeping dialogue.
+    const host=ui.questHostStatus?.(name);
+    if(host?.waiting&&!(name==="meal"&&s.foodPhase)){
+      const target=[host.x,host.z],distance=Math.hypot(p.x-host.x,p.z-host.z);
+      return {title:m.title,target,distance,progress:(s.i-m.start)/m.size,
+        destination:host.name+"'s front entrance",
+        desc:host.waking?host.name+" is getting up to help. Wait beside the entrance and leave the doorway clear. The mission will continue when they arrive.":host.name+" is resting. Approach the front entrance to call them out.",
+        detail:host.waking?"Wait for "+host.name+" to come outside":"Approach the house - no need to wait until morning",
+        interaction:"",waitingForHost:true};
+    }
     if(name==="meal"&&ui.startFood){
       const phase=s.foodPhase||0, family=phase===1?"Sanu":"Rupa",d=ui.aamaHouse;
       const target=phase?[phase===1?16.8:21.4,-13.7]:[8.48,-25.18];
       const distance=Math.hypot(p.x-target[0],p.z-target[1]);
       const ready=!b.aboard&&(phase?distance<2.45&&Math.abs(p.y-(ui.cinematicActor?.(family)?.position.y??p.y))<1.6:
-        d&&p.x>d.x-.42&&p.x<d.x+1.18&&Math.abs(p.z-d.z+.18)<.79&&Math.abs(p.y-d.y-.16)<.35);
+        withinChulo(p,d));
       return {title:m.title,target,distance,progress:phase/3,
         destination:phase?family+" · family shelter":"Aama’s chulo",
         desc:phase?"Take the warm millet porridge to "+family+" and the children at the pavilion.":"Press K at Aama’s chulo to cook porridge for two households. Aama has set aside millet and water.",
@@ -444,7 +466,7 @@ export function expedition(storage, ui) {
     const nonInteract=["build","row","escort","dry","listen","camp"];
     const canAfford=!cost||Object.entries(cost).every(([k,v])=>(c[k]??0)>=v);
     const atSpeaker=!speaker||distance<=2.65&&Math.abs(p.y-speaker.y)<1.75;
-    const canInteract=(name!=="fire"||kitchen(p).near)&&!!target&&!b.aboard&&!nonInteract.includes(name)&&!(name==="thread"&&!c.crossed)&&!(name==="repair"&&(c.cooked??0)<2)&&canAfford&&atSpeaker&&distance<=(name==="cave"?8:4);
+    const canInteract=(name!=="fire"||kitchen(p).near)&&!!target&&!b.aboard&&!nonInteract.includes(name)&&!(name==="thread"&&!c.crossed)&&!(name==="repair"&&(c.cooked??0)<2)&&canAfford&&atSpeaker&&(speaker||verticalReach(p,target,name))&&distance<=(name==="cave"?8:4);
     const hints={fire:"Y Tend Aama’s chulo",expeditionLetter:"Y Read Baje’s expedition journal",expeditionDepart:"Y Travel to Gokyo",returnClue:"Y Show Baje the summit sketch",bag:"Y Inspect Baje\u0027s satchel",aama:"Y Give the bag to Aama",meal:"Y Share a cooked meal",thread:"Y Inspect the blue thread",hut:"Y Search Baje\u0027s hut",tracks:"Y Examine the tracks",prints:"Y Inspect the footprints",maya:"Y Talk to Maya",repair:"Y Patch the rowboat",landing:"Y Deliver the meal",cave:"Y Investigate the opening",ledger:"Y Collect the ledger",water:"Y Clear the spring",plant:"Y Plant the seedlings",rescue:"Y Help the stranded family",grain:"Y Recover the seed baskets",choice:"Y Rescue Dhanraj / X Leave",harka:"Y Help Harka Baje",rebuild:"Y Repair the communal hearth",harvest:"Y Share food at the gathering",dance:"Y Join the gathering"};
     return {
       title: m.title,
@@ -464,6 +486,7 @@ export function expedition(storage, ui) {
     if (!a || dt <= 0) return;
     const { name, m, cost } = a,
       o = objective(p, b, c);
+    if(o.waitingForHost)return;
     let ok=false;
     if(name==="meal"&&ui.startFood){
       const phase=s.foodPhase||0;
@@ -482,14 +505,14 @@ export function expedition(storage, ui) {
       const v = b.root.position;
       if (b.aboard && last) {
         const d = Math.hypot(v.x - last[0], v.z - last[1]);
-        if (d < dt * 5 + 0.03) rowed += d;
+        if (d < dt * 5 + 0.03) {rowed=Math.min(60,rowed+d);s.rowed=rowed;if(rowed-rowedSaved>=3||rowed===60&&rowedSaved!==60){rowedSaved=rowed;save();}}
       }
       last = b.aboard ? xy(v) : null;
       ok =
         b.aboard &&
         rowed >= 60 &&
         Math.hypot(v.x - a.point[0], v.z - a.point[1]) < 28;
-    } else if (name === "escort") ok = o.distance < 5 && ui.gap < 6;
+    } else if (name === "escort") ok = o.distance < 5 && ui.gap < 6&&verticalReach(p,o.target,name);
     else if (["dry", "camp", "listen"].includes(name)) {
       const listening = name === "listen";
       const family=!listening&&!b.aboard&&kitchen(p).near;
@@ -497,7 +520,7 @@ export function expedition(storage, ui) {
       if(family&&ui.hearthSeen&&name==="dry")timer=6;
       if(family)ui.aamaHouse.heat=Math.max(12,ui.aamaHouse.heat);
       const camp=name==="camp"&&c.fire&&c.fuel>0&&Math.abs(p.y-c.fire.y)<2&&Math.hypot(p.x-c.fire.x,p.z-c.fire.z)<3;
-      timer=(listening?o.distance<8&&!ui.moving:family||camp)?timer+dt:0;
+      timer=(listening?o.distance<8&&!ui.moving&&verticalReach(p,o.target,name):family||camp)?timer+dt:0;
       ok = timer >= (listening ? 5 : name === "dry" ? 6 : 8);
     } else {
       if (
@@ -507,6 +530,7 @@ export function expedition(storage, ui) {
             2.65 ||
             Math.abs(p.y - ui.speaker(name).y) > 1.75)) ||
         !o.target ||
+        (!ui.speaker?.(name)&&!verticalReach(p,o.target,name)) ||
         b.aboard ||
         !(action === "KeyY" || (name === "choice" && action === "KeyX"))
       )
@@ -535,6 +559,7 @@ export function expedition(storage, ui) {
     )
       s.respect = Math.min(100, s.respect + 5);
     timer = 0;
+    if(name==="row")delete s.rowed;
     s.i++;
     save();
     return {

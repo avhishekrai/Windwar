@@ -96,7 +96,8 @@ export function shrine(world) {
     }
   }
   // Small stone spring-water bowl, offerings and flowers placed respectfully.
-  const wx=3.42, wz=-1.48;
+  // Leave a full walking lane between the basin and the eastern wall.
+  const wx=3.08, wz=-1.48;
   p(stone[2],wx,.19,wz,0.99,.38,0.84,0,0.08,0,rock);
   p(0x758c91,wx,.405,wz,.66,.035,.53,0,0,0,cylinder);
   p(0x647571,wx,.38,wz,0.8,.075,.68,0,0,0,bowl);
@@ -199,7 +200,22 @@ export function shrine(world) {
   const idol=merge("Ban Jhakri carved memorial with dhyangro");
   world.landmarks.push([x+hx,root.position.y+.48,z+hz+.18,.45,1.9]);
   world.landmarks.push([lung[0],root.position.y,lung[1],.87,1.5]);
-  world.landmarks.push([x+wx,root.position.y,z+wz,.51,.5]);
+  world.landmarks.push([x+wx,root.position.y,z+wz,.46,.5]);
+  // The stone caps support a landing from above. Keep the side approach
+  // solid and extend support to the capsule edge so a foot cannot sink
+  // between the decorative stones. The front of the court stays open.
+  world.shrineFloor=(px,pz,h,feet)=>{
+    const u=px-x,v=pz-z,base=root.position.y;
+    if(Math.abs(u)>5.32||v< -4.15||v>2.45)return h;
+    const side=Math.abs(Math.abs(u)-4.65)<=.63&&v>=-3.68&&v<=1.43;
+    const back=Math.abs(v+3.48)<=.65&&u>=-5.05&&u<=4.25;
+    if((side||back)&&feet>=base+.31)return base+.555;
+    if(u> -4.73&&u<3.92&&v> -3.4&&v<2.34){
+      if(Math.abs(u-hx)<1.83&&Math.abs(v-hz)<1.53)return base+.355;
+      return base+.053;
+    }
+    return h;
+  };
   // Thin walls are collidable; the court is open at its north/approach side.
   for(let i=0;i<6;i++)for(const side of [-1,1])
     world.landmarks.push([x+side*4.65,root.position.y,z-3.05+i*.77,.33,.58]);

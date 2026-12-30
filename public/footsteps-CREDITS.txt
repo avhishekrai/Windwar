@@ -1,0 +1,8 @@
+Footstep audio sprite: 69 trimmed, mono level-matched recordings from Nox_Sound, Creative Commons Zero 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Public high-quality MP3 previews were edited to isolated footfalls, with short fades and encoded as Ogg Opus.
+Grass boots: https://freesound.org/people/Nox_Sound/sounds/556042/
+Gravel boots: https://freesound.org/people/Nox_Sound/sounds/556002/
+Rock boots: https://freesound.org/people/Nox_Sound/sounds/558472/
+Snow boots: https://freesound.org/people/Nox_Sound/sounds/613849/
+Mud boots: https://freesound.org/people/Nox_Sound/sounds/548384/
+Wood boots: https://freesound.org/people/Nox_Sound/sounds/533044/
+Dirt and water: https://freesound.org/people/Nox_Sound/sounds/490951/

@@ -2,29 +2,31 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { safety, mountainWeather } from "./src/mountainSafety.js";
 import { snowCoat } from "./src/snowCoat.js";
-const p = new T.Vector3(0, 300, -960),
+import {lineX,sectionAt} from "./src/summitRoute.js";
+const pitchZ=-985;assert(sectionAt(pitchZ).rope);
+const p = new T.Vector3(lineX(pitchZ), 300, pitchZ),
   leader = new T.Group();
-leader.position.set(0, 304, -962);
+leader.position.set(lineX(pitchZ-2),304,pitchZ-2);
 leader.userData.onIce = true;
 const world = {
   leader,
   gust: 1,
-  sample: (x, z) => ({ h: 300 - (z + 960) * 2 }),
+  sample: (x, z) => ({ h: 300 - (z-pitchZ) * 2 }),
 };
 const rope = safety(world, p);
 for (let i = 0; i < 700 && !world.haul; i++) rope.advance(0.05, 1, 2, 56, 1);
 assert.ok(world.haul);
-let low = -960;
+let low=pitchZ;
 for (let i = 0; i < 140; i++) {
   rope.advance(0.05, 1, 2, 56, 1);
   low = Math.max(p.z, low);
 }
-assert.ok(low > -959);
-assert.equal(p.z, -960);
+assert.ok(low>pitchZ+1);
+assert.equal(p.z,pitchZ);
 assert.ok(!world.haul);
 assert.ok(rope.advance(0.05, 0, 2, 56, 1, true));
 for (let i = 0; i < 135; i++) rope.advance(0.05, 0, 2, 56, 1);
-assert.ok(p.z < -960);
+assert.ok(p.z<pitchZ);
 assert.ok(!world.haul);
 leader.visible = false;
 assert.ok(!rope.advance(0.05, 1, 2, 56, 1, true));

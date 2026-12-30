@@ -132,7 +132,7 @@ export function life(world, audio) {
     }
     if(alpine){thunder=-1;flash=0;} else if (thunder > 0 && (thunder -= dt) <= 0) audio.thunder();
     flash *= Math.exp(-dt * 13);
-    audio.update(p, state, day, Math.max(weather,gust), dt, alpine);
+    audio.update(p, state, day, Math.max(weather,gust), dt, alpine, world);
     return flash;
   };
 }

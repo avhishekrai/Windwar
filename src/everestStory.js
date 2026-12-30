@@ -1,6 +1,6 @@
 import * as T from "three";
 import {trekWaypoints,inTrekRegion} from "./gokyoRoute.js";
-import {baseZ,topZ,lineX,summitAltitude} from "./summitRoute.js";
+import {baseZ,topZ,lineX,summitAltitude,sectionAt,nearestSummitRoute,routePointAtDistance,routeDistanceAtZ,summitRouteLength} from "./summitRoute.js";
 import {trekObjective} from "./gokyoTrek.js";
 import {summitObjective} from "./summitGuide.js";
 export const villageDeparture=[2,-9];
@@ -43,14 +43,19 @@ export function storyTrekObjective(st,p,climbing,canClip,guidePosition){
  }
  if(step==="summitClue"){
   const base=summitObjective(p,climbing,canClip);
-  if(atStorySummit(p))return objective("The Summit's Secret","The blue-threaded survey case is beside the summit flag. Recover the clue without leaving the rope.","8,849 m • Summit clue",summitCluePoint,"Blue-thread survey case",p,2,4,"Y Recover the summit clue",.68);
-  return {...base,title:"The Summit's Secret",desc:climbing?"Climb with Nims Dai. At the summit, press Y to examine the blue-thread survey case.":"Clip into the fixed rope with 8, then hold W to begin the climb.",stage:2,count:4,complete:false};
+  if(atStorySummit(p))return objective("The Summit's Secret","The blue-threaded survey case is beside the summit flag. Recover the clue from the summit ledge.","8,849 m • Summit clue",summitCluePoint,"Blue-thread survey case",p,2,4,"Y Recover the summit clue",.68);
+  return {...base,title:"The Summit's Secret",desc:base.desc+" Follow Nims Dai to the summit case.",stage:2,count:4,complete:false};
  }
  if(step==="summitDescent"){
-  const target=climbing?[lineX(Math.min(baseZ,p.z+8)),Math.min(baseZ,p.z+8)]:[lineX(p.z),p.z];
-  return objective("The Summit's Secret",climbing?"Clue secured. Hold S and descend all the way to the climbing station.":"Clip back onto the rope with 8 and descend safely.","Clue secured • safe descent",target,"Climbing station",p,3,4,canClip&&!climbing?"8 Clip in":"",.75+.15*Math.max(0,Math.min(1,(p.z-topZ)/(baseZ-topZ))));
+  const near=nearestSummitRoute(p.x,p.z),s=near?.s??routeDistanceAtZ(p.z),rope=sectionAt(near?.z??p.z).rope;
+  const next=routePointAtDistance(Math.max(0,s-(climbing||!rope?8:0)));
+  const target=[next.x,next.z];
+  return objective("The Summit's Secret",climbing?(rope?"Clue secured. Hold S to descend the rope.":"Clue secured. Walk downhill along the marked switchbacks with S."):(rope?"Press 8 to clip in for the rope descent.":"Walk downhill on the marked switchbacks or press 8 to join the route."),"Clue secured • safe descent",target,"Climbing station",p,3,4,canClip&&!climbing?(rope?"8 Clip in":"8 Join trail"):"",.75+.15*Math.max(0,Math.min(1,1-s/summitRouteLength)));
  }
- if(step==="returnClue")return objective("The Summit's Secret","The expedition is complete. Press 9 on stable ground to return to Kirat and show Baje the sketch.","Clue recovered • return home",null,"Kirat village",p,4,4,"9 Return to Kirat",.95);
+ if(step==="returnClue"){
+  const safe=atStation(p),desc=climbing?(safe?"At the station, press 9 to safely unclip and return to Kirat.":"Descend to the climbing station before returning to Kirat."):"The expedition is complete. Press 9 on stable ground to return to Kirat and show Baje the sketch.";
+  return objective("The Summit's Secret",desc,"Clue recovered • return home",climbing&&!safe?[lineX(baseZ),baseZ]:null,"Kirat village",p,4,4,climbing&&!safe?"S Descend to station":climbing?"9 Unclip and return":"9 Return to Kirat",.95);
+ }
  if(!trekUnlocked(st))return objective("Return to your story","The Everest expedition unlocks after The Dance of the Ancestors. Press 9 to return to the village.","Story progression required",null,"Kirat village",p,1,1,"9 Return to Kirat");
  return null;
 }

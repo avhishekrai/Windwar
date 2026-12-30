@@ -109,7 +109,7 @@ if (testHome || process.argv.includes("--everest") || process.argv.includes("--t
   const tick = valley(world, ui, {}, hero);
   if(process.argv.includes("--everest")){
     const {everest}=await import("./src/everest.js");
-    const {baseZ,topZ,lineX}=await import("./src/summitRoute.js");
+    const {baseZ,topZ,lineX,summitRouteLength}=await import("./src/summitRoute.js");
     const {wildlifeAllowed}=await import("./src/valleyMap.js");
     for(let z=baseZ+1;z>=topZ;z--)assert(!wildlifeAllowed(lineX(z),z));
     const hud={classList:{toggle(){}}};
@@ -117,23 +117,36 @@ if (testHome || process.argv.includes("--everest") || process.argv.includes("--t
     const frame=(weather=0)=>{const state=input.update(.05);kit.update(.05,weather);update(.05,state,1,weather);hero.syncVisual();};
     input.reset(0,baseZ+1);frame();kit.toggle();assert(ui.chore?.climb);
     const axe=scene.getObjectByName("Everest ice axe");
-    input.keys.add("KeyW");for(let i=0;i<100;i++)frame();
-    assert(axe.visible&&root.position.z<baseZ-3&&kit.oxygen>97);
+    input.keys.add("KeyW");
+    const heights=["LeftHand","RightHand","LeftLeg","RightLeg"].map(name=>({name,samples:[]}));
+    const framesSeen=new Set();
+    for(let i=0;i<160;i++){
+      frame();
+      if(i<20)continue;
+      framesSeen.add(Math.round(ui.chore.sourceFrame*10)/10);
+      for(const {name,samples} of heights)samples.push(hero.visual.lookup[name].getWorldPosition(new T.Vector3()).y-root.position.y);
+    }
+    console.log("Source pose frame samples",framesSeen.size,heights.map(({name,samples})=>({name,range:Math.max(...samples)-Math.min(...samples)})));assert(framesSeen.size>=12&&Math.max(...framesSeen)-Math.min(...framesSeen)>34,"The supplied climbing animation must traverse its full repeating cycle");
+    for(const {name,samples} of heights)assert(Math.max(...samples)-Math.min(...samples)>.06,name+" motion was lost after visual sync");
+    assert(axe.visible&&root.position.z<baseZ-2&&kit.oxygen>97);
     const o=kit.oxygen;
     input.keys.clear();const z=root.position.z;frame();assert.equal(root.position.z,z);
     let steps=0;
-    while(root.position.z>topZ&&++steps<30000){
+    let walked=false,reclipped=false;
+    while(root.position.z>topZ&&++steps<Math.ceil(summitRouteLength/.018)){
       ui.chore.advance(.05,1);
+      if(ui.chore.walking&&!walked){frame();assert(!axe.visible);walked=true;}
+      if(walked&&!ui.chore.walking&&!reclipped){frame();assert(axe.visible);reclipped=true;}
       if(steps%200===0){frame(1);assert(axe.position.toArray().every(Number.isFinite));}
     }
-    assert.equal(root.position.z,topZ);frame(1);
+    assert(walked&&reclipped);assert.equal(root.position.z,topZ);frame(1);
     const {makeCheckpoint,openGround}=await import("./src/mainMenu.js");
     const save=makeCheckpoint(world,root.position,{grounded:true,az:0},ui.boat,ui);
     assert(save?.line&&openGround(world,save));
     assert(!openGround(world,{...save,x:76}));
     assert(kit.oxygen<o-45&&kit.storm>.7);assert(hud.textContent.includes("SUMMIT"));
     assert(Math.abs(root.position.x-lineX(topZ))<.1);
-    input.keys.add("KeyS");for(let i=0;i<36;i++)frame();
+    input.keys.add("KeyS");for(let i=0;i<160;i++)frame();
     assert(root.position.z>topZ+1);kit.toggle();assert(!ui.chore&&!axe.visible);
     input.reset();frame();assert(!ui.chore&&kit.storm===0);
     console.log("Everest approach, gear, climbing, pause, summit, oxygen, storm, descent and clipping out passed",steps);

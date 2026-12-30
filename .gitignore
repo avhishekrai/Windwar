@@ -42,3 +42,8 @@ windward-save*.json
 
 # Superseded synthetic guide dialogue retained locally, never in the release.
 /public/nims-story-*.m4a
+
+# Original animation source and superseded synthetic guide speech stay local.
+/Climbing To Top.fbx
+/public/guide-ne-*.ogg
+/src/guideDub.js

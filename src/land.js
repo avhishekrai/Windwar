@@ -1,3 +1,4 @@
+import {nearestSummitRoute} from "./summitRoute.js";
 import { inTrekRegion, trekTrailDistance } from "./gokyoRoute.js";
 import {alpineHeight,settlementBlend} from "./himalaya.js";
 import { district, oldTown } from "./district.js";
@@ -209,7 +210,7 @@ export function surface(x, z, h, slope) {
     snow = smooth(0.38, 0.04, temp + Math.min(1, slope) * 0.19);
 
   if (inTrekRegion(x,z)) {
-    const dist = trekTrailDistance(x,z);
+    const dist = Math.min(trekTrailDistance(x,z),nearestSummitRoute(x,z)?.distance??Infinity);
     const worn = 1-smooth(1.2,2.6,dist+noise(x,z,5)*.48);
     path = Math.max(path,worn);
     // Scree and alpine snow around the upper glacial route, while preserving

@@ -180,6 +180,11 @@ export const granite=rockMaterial(0xe8ddd1), detailedGranite=rockMaterial(0xe8dd
 const tint = new T.Color();
 export function batch(parent, g, mat, rows, shadow = true) {
   if (!rows.length) return;
+  if(rows[0][8]!=null){
+    g=g.clone();
+    g.setAttribute("meadowReach",new T.InstancedBufferAttribute(Float32Array.from(rows,row=>row[8]),1));
+    g.userData.meadowPatch=true;
+  }
   let obj = new T.InstancedMesh(g, mat, rows.length);
   obj.matrixAutoUpdate=false;obj.updateMatrix();
   // All vegetation instances use Y-axis rotation and independent scale.
@@ -335,7 +340,7 @@ export function* meadowWork(scene, X, Z, ground, q, exclude = ()=>false) {
       const r = random((hash(row, colX) * 1e8) | 0);
       const d = Math.hypot(row - Z, colX - X);
       if (d > 27) continue;
-      const density = count * (d < 9 ? 5 : d < 16 ? 2 : 1);
+      const density = count * (d < 15 ? 5 : d < 20 ? 2 : 1);
       for (let i = 0; i < density; i++) {
         let a = r() * 6.28,
           x = colX + r() * 2,
@@ -366,7 +371,8 @@ export function* meadowWork(scene, X, Z, ground, q, exclude = ()=>false) {
           0.45,
           0.31 + r() * 0.19,
         );
-        grass.push([x, h - 0.033, z, size, a, 1, 1, col]);
+        const reach=(i<count?18:i<count*2?12:7)-Math.abs(Math.sin(a))*1.2;
+        grass.push([x, h - 0.033, z, size, a, 1, 1, col,reach]);
         if (r() < 0.048 && f > 0.01)
           flowers.push([
             x,
@@ -376,7 +382,7 @@ export function* meadowWork(scene, X, Z, ground, q, exclude = ()=>false) {
             a,
             0.55,
             0.55,
-            f > 0.25 ? 0xb89aff : r() < 0.46 ? 0xffbf2b : 0xfff8db,
+            f > 0.25 ? 0xb89aff : r() < 0.46 ? 0xffbf2b : 0xfff8db,reach,
           ]);
       }
     }
@@ -391,7 +397,7 @@ export function* meadowWork(scene, X, Z, ground, q, exclude = ()=>false) {
     group,
     stalk,
     stems,
-    flowers.map((t) => t.slice(0, 7)),
+    flowers.map(t=>[...t.slice(0,7),0xffffff,t[8]]),
     false,
   );
   yield;
@@ -412,7 +418,7 @@ export function meadow(scene,X,Z,ground,q,exclude){
 export function remove(group) {
   group.removeFromParent();
   group.traverse((o) => {
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh) {if(o.geometry.userData.meadowPatch)o.geometry.dispose();o.dispose();}
     else if (o.geometry) o.geometry.dispose();
   });
 }

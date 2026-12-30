@@ -177,6 +177,7 @@ export function sway(mat, grass = false, wood = false, depth = false) {
         "#include <begin_vertex>\nash=scorchAt(instanceMatrix[3].xz);"+(grass?"transformed.y*=1.-.91*ash;":""));
       s.fragmentShader="varying float ash;\n"+s.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.015,.011),smoothstep(.07,.83,ash));");
     }
+    if(grass)s.vertexShader="attribute float meadowReach;\n"+s.vertexShader;
     s.vertexShader="uniform vec2 airflow; uniform float elapsed,breeze;uniform vec3 hiker;\n"+
       s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -189,6 +190,9 @@ float gust=.74+.34*sin(phase)+.19*sin(phase*1.63+anchor.z*.19);
 vec2 bend;
 ${grass?`
 vec2 away=anchor.xz-hiker.xz;
+float coverage=1.-smoothstep(meadowReach*.62,meadowReach,length(away));
+transformed*=coverage;
+high*=coverage;
 bend=high*(airflow*breeze*(gust*.19+.066*sin(phase*3.2))+away*max(0.,1.-length(away))*.73);
 `:`
 float flex=smoothstep(0.,7.,high);

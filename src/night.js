@@ -192,7 +192,7 @@ export function bedroomDuty(a, d, bed, dt, face, night) {
     return "idle";
   }
   face(a, x, z, dt);
-  const k = Math.min(1, (dt * 1.15) / dist);
+  const k = Math.min(1, (dt * (state.out&&a.root.userData.questWake?1.48:1.15)) / dist);
   v.x += (x - v.x) * k;
   v.z += (z - v.z) * k;
   v.y =

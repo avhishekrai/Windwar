@@ -100,7 +100,7 @@ export function floodRepairSystem(world,sites,audio,ui){
   worked(site,actor,phase,player){
    api.active.add(site.worker);
    if(site.phase===phase)return;site.phase=phase;
-   if(phase>=0&&Math.hypot(actor.x-player.x,actor.z-player.z)<9&&!ui.cinematic&&!ui.photo)audio?.impact?.("wood");
+   if(phase>=0&&Math.hypot(actor.x-player.x,actor.z-player.z)<9&&!ui.cinematic&&!ui.photo)audio?.impact?.("hammer",{x:actor.x,y:actor.y,z:actor.z});
   }
  };
  api.update({stage:0});return api;

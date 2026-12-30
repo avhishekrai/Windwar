@@ -3,7 +3,9 @@ import * as T from "three";
 import { aim } from "./footing.js";
 import { rescueLine } from "./mountainSafety.js";
 import { tool } from "./everest.js";
-import { lineX, baseZ, topZ } from "./summitRoute.js";
+import { routeDistanceAtZ,nearestSummitRoute } from "./summitRoute.js";
+import {makeClimbContacts,ropeAt,routeFrame,limb,alignClimbTorso,settleClimbPhase} from "./climbContacts.js";
+import {guideClimbTrack} from "./climbTrack.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   clamp = T.MathUtils.clamp;
@@ -52,23 +54,28 @@ export function guideClimb(world, actor, model) {
       bone(side + n),
     ),
   );
+  const toes=["Left","Right"].map(s=>bone(s+"ToeBase"));
   const fingers = [];
   model.traverse((o) => {
-    if (o.isBone && /Hand(Index|Middle|Ring|Pinky)[123]$/.test(o.name))
+    if (o.isBone && /Hand(Thumb|Index|Middle|Ring|Pinky)[123]$/.test(o.name))
       fingers.push(o);
   });
-  const poses = [hips, back, neck, ...legs.flat(), ...fingers].map((b) => [
+  const poses = [hips, back, neck, ...legs.flat(), ...toes, ...fingers].filter(Boolean).map((b) => [
     b,
     new Q(),
   ]);
   let posed = false,
     phase = 0;
-  const start = hips.position.clone();
+  const start = hips.position.clone(),track=guideClimbTrack(actor,model),contactRig=makeClimbContacts(world,actor,{axe,format:"mixamo",mesh:model.getObjectByProperty("isSkinnedMesh",true),arms:legs.map(l=>l.slice(3)),legs:legs.map((l,i)=>[...l.slice(0,3),toes[i]])});
+  let lastS=null,direction=1;
+  function clear(){contactRig.reset();phase=0;lastS=null;actor.userData.climbContacts=null;}
+
   function undo() {
     gear.visible = false;
-    if (!posed) return;
+    if (!posed){clear();return;}
     for (const [b, q] of poses) b.quaternion.copy(q);
     hips.position.copy(start);
+    track.restore();
     posed = false;
   }
   function animate(step) {
@@ -85,7 +92,7 @@ export function guideClimb(world, actor, model) {
     belt.visible = true;
     if (slide?.guided && slide.dig > 0 && slide.dig < 1) {
       axe.visible = tether.visible = belt.visible = false;
-      rope(null, null);
+      clear();rope(null, null);
       tail(null, null);
       digPose(slide, shovel, legs, hips, back, neck, actor, solve);
       return;
@@ -93,11 +100,19 @@ export function guideClimb(world, actor, model) {
     const p = actor.position,
       grade = clamp(step.slope, 0, 2.5),
       steep = Math.min(1, grade * 0.72);
-    phase += (step.delta * Math.hypot(1, grade) * Math.PI) / 0.57;
+    const s=nearestSummitRoute(p.x,p.z)?.s??routeDistanceAtZ(p.z);
+    if(lastS!==null&&Math.abs(s-lastS)>1.1){contactRig.reset();}
+    if(lastS!==null&&Math.abs(s-lastS)>1e-6)direction=Math.sign(s-lastS);
+    const oldPhase=phase;phase+=Math.abs(lastS===null?step.delta:s-lastS)*Math.hypot(1,grade)*Math.PI/.36;
+    if(Math.abs(step.delta)<1e-6)phase=settleClimbPhase(phase,step.dt??1/60);
+    const transferring=phase>oldPhase;
+    lastS=s;
+    if(!haul&&!slide){actor.rotation.y=routeFrame(s).yaw;const neutral=hips.quaternion.clone();track.sample(phase,Math.max(0,p.z+1325),.84);hips.quaternion.slerp(neutral,.74);hips.position.x+=.048/.00945*Math.sin(phase);}
+
     if (slide) phase += Math.abs(Math.sin(slide.time * 2)) * 0.14;
     const drive = Math.cos(phase),
       swing = Math.sin(phase);
-    hips.position.y -= 8 + 9 * steep + 2 * swing * swing;
+    hips.position.y -= (haul||slide?8+9*steep+2*swing*swing:1.2+2.3*steep+1.2*swing*swing);
     back.rotation.x += 0.16 + 0.29 * steep;
     back.rotation.y += 0.13 * swing;
     neck.rotation.x -= 0.18;
@@ -110,9 +125,7 @@ export function guideClimb(world, actor, model) {
     if (step.waiting && !haul) neck.rotation.y += 0.68;
     belt.position.copy(point(hips));
     belt.position.y += 0.015;
-    const z = clamp(p.z - 0.17 - 0.13 * swing, topZ, baseZ),
-      x = lineX(z) - 0.3;
-    const grip = new V(x, world.sample(x, z).h + 1.13, z);
+    const grip=ropeAt(world,s)?.p??new V(p.x-.28,p.y+.69,p.z);
     const clip = grip.clone().sub(belt.position);
     tether.position.copy(belt.position).lerp(grip, 0.5);
     tether.scale.y = clip.length();
@@ -121,6 +134,17 @@ export function guideClimb(world, actor, model) {
       rope(null, null);
       tail(null, null);
     }
+    if(!haul&&!slide){
+      alignClimbTorso(back,neck,routeFrame(s),grade,1);
+      actor.userData.climbContacts={...contactRig.solve({s,phase,moving:transferring,direction}),sourceFrame:track.frame};
+      for(const f of fingers){
+        const sign=f.name.includes("Left")?1:-1,j=Math.max(0,Number(f.name.at(-1))-1),thumb=f.name.includes("Thumb");
+        if(thumb&&j===0)f.rotateZ(-sign*.57);
+        f.rotateX(thumb?[.54,.66,.38][j]:[.70,1.10,.72][j]);
+      }
+      return;
+    }
+    actor.userData.climbContacts=null;
     for (const [i, [thigh, knee, foot, arm, elbow, hand]] of legs.entries()) {
       const sign = i ? 1 : -1;
       const ankle = p
@@ -170,5 +194,5 @@ export function guideClimb(world, actor, model) {
     for (const f of fingers)
       f.rotation.z += f.name.includes("Left") ? -0.78 : 0.78;
   }
-  return { undo, animate, axe };
+  return { undo, animate, axe,clear };
 }

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import * as T from "three";
 import {readFileSync} from "node:fs";
+import {height} from "./src/land.js";
+import {plantFeet,clearFooting} from "./src/footing.js";
+import {vesselHandle} from "./src/waterFetchPose.js";
 import {loadHero} from "./src/hero.js";
 import {woodWater,woodYield,woodRespawn,waterCapacity,waterFill,workSites} from "./src/woodWater.js";
 globalThis.document={createElement:()=>({getContext:()=>({createImageData:()=>({data:{set(){}}}),putImageData(){},stroke(){},beginPath(){},moveTo(){},lineTo(){},fillRect(){}})})};
@@ -63,3 +66,50 @@ for(const kind of ["stone","wood"]){
 }
 assert.deepEqual(workSites.wood[0],["village-east",9.5,-7.5]);assert.deepEqual(workSites.water[0],["village",6,-14.5]);
 console.log("Woodcutting: three strokes and visible axe, +6 wood, mission tally, cooldown and no duplicate awards; fetching: animated container, +4 units capped at 8; path, cancellation and ownership verified.");
+// Real terrain and visible imported Mixamo hands, not only placeholder prop.
+// One measured fill per accessible side at every source; backstone side is
+// deliberately not a legal approach, and inventory cannot double-award.
+const terrainScene=new T.Scene();terrainScene.add(hero.root);
+const terrainWorld={scene:terrainScene,landmarks:[],heightAt:height,sample(x,z){return {h:height(x,z),slope:Math.hypot(height(x+.3,z)-height(x,z),height(x,z+.3)-height(x,z))/.3};},blocked(x,y,z,r,h){return this.landmarks.some(([a,b,c,rad,size])=>Math.hypot(x-a,z-c)<r+rad&&y+h>b&&y<b+size);}};
+const terrainUi={equip:0},terrainStore={water:0},terrainGame=woodWater(terrainWorld,hero,terrainUi,terrainStore,()=>{},()=>{});
+const actualVessel=terrainScene.getObjectByName("Water collection vessel");
+let maxHand=0,maxShoe=0,maxMotion=0,minDepth=Infinity,sourceCount=0;
+for(const source of terrainGame.stations.filter(s=>s.kind==="water")){
+ for(const angle of [0,Math.PI/2,-Math.PI/2]){
+  terrainStore.water=0;
+  p.set(source.p.x+Math.sin(angle)*1.65,0,source.p.z+Math.cos(angle)*1.65);p.y=height(p.x,p.z);
+  terrainGame.update(.01,true);assert(terrainGame.begin("Digit5"));
+  const job=terrainUi.chore;assert(job,"Open-side path to "+source.id);
+  p.copy(job.goal);hero.root.rotation.y=job.yaw;clearFooting(hero);let prev=null;
+  for(let i=0;i<95;i++){
+   terrainUi.restorePose();hero.animate("idle",.05);hero.root.updateWorldMatrix(true,true);
+   plantFeet(hero,terrainWorld,{dt:.05,clip:"idle",moving:false});
+   terrainGame.update(.05,true);hero.root.updateWorldMatrix(true,true);hero.syncVisual();
+   if(!terrainUi.chore)break;
+   assert(!job.crouch,"Never use a frozen walking clip while scooping");
+   if(job.t>.4&&job.t<4.03){
+    for(const side of ["r","l"])maxHand=Math.max(maxHand,actualVessel.worldToLocal(hero.visual.palm(side)).distanceTo(vesselHandle(side).anchor));
+    if(prev)maxMotion=Math.max(maxMotion,actualVessel.position.distanceTo(prev));
+    prev=actualVessel.position.clone();
+   }
+   if(job.t>.7&&job.t<3.8){
+    for(const side of ["r","l"])maxShoe=Math.max(maxShoe,hero.boneByName["foot_"+side].getWorldPosition(new T.Vector3()).distanceTo(job.feet[side].ankle));
+   }
+   if(job.t>1.80&&job.t<2.35){
+    minDepth=Math.min(minDepth,source.p.y+.482-(actualVessel.position.y+.25));
+    assert(Math.hypot(actualVessel.position.x-source.p.x,actualVessel.position.z-source.p.z)<.285,"Vessel enters circular basin");
+    assert(source.ripple.visible,"Ripples follow real vessel contact");
+   }
+  }
+  assert.equal(terrainStore.water,waterFill,"Successful physical immersion yields water");assert.equal(terrainUi.chore,null);assert(!actualVessel.visible);
+  sourceCount++;
+ }
+ terrainStore.water=0;p.set(source.p.x,height(source.p.x,source.p.z-1.65),source.p.z-1.65);
+ terrainGame.update(.01,true);terrainGame.begin("Digit5");assert.equal(terrainUi.chore,null,"No vessel clipping through bronze spout/backstone");
+}
+assert.equal(sourceCount,9);
+assert(maxHand<.004,"Visible palms stay on the curved handle, got "+maxHand);
+assert(maxShoe<.045,"Planted shoes stay on sloped ground, got "+maxShoe);
+assert(maxMotion<.065,"No vessel teleport between frames, got "+maxMotion);
+assert(minDepth>.01,"Rim must be underwater at all three sources, got "+minDepth);
+console.log("Water fetch physical contact:",{sourceCount,maxHand,maxShoe,maxMotion,minDepth});

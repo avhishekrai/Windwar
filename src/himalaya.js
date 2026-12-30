@@ -1,3 +1,4 @@
+import {trailBed} from "./summitRoute.js";
 import { trekTerrain } from "./gokyoRoute.js";
 import { gokyoData, everestData } from "./himalayaData.js";
 // The source models use east/north/elevation. North is negative Z in game.
@@ -83,5 +84,5 @@ export function alpineHeight(x, z, grade, detail) {
       fade((x - 75) / 55) * fade((460 - x) / 60) * (1 - fade((bank - 17) / 54));
     h += (Math.min(h, -5 + Math.max(0, bank - 9) * 0.39) - h) * channel;
   }
-  return trekTerrain(x, z, h, detail);
+  return trailBed(x,z,trekTerrain(x, z, h, detail));
 }

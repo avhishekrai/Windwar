@@ -1,3 +1,4 @@
+import {standingFloor} from "./standingFloor.js";
 import * as T from "three";
 import {snowLiftAt} from "./snowAccumulation.js";
 // Rotate existing leg segments in world space, preserving bone lengths and ankle orientation.
@@ -38,7 +39,7 @@ export function plantFeet(hero, world, options={}) {
     if(!foot)continue;
     const ankle=point(foot),toePoint=toe?point(toe):ankle.clone().addScaledVector(forward,.13);
     rawFeet[side]={ankle,toePoint};const floor=world.sample(ankle.x,ankle.z).h;
-    heights.push(world.campFloor?.(ankle.x,ankle.z,floor)??floor);
+    heights.push(standingFloor(world,ankle.x,ankle.z,hero.root.position.y,floor));
    }
    const uneven=heights.length===2?Math.abs(heights[0]-heights[1]):.1;
    const desiredLift=standing?.033*(1-T.MathUtils.smoothstep(uneven,.025,.11)):0;
@@ -59,9 +60,9 @@ export function plantFeet(hero, world, options={}) {
     const upper=a.distanceTo(b),lower=b.distanceTo(point(foot));
     if(upper<.05||lower<.05)continue; // Simplified gameplay test rigs have no physical legs.
     const sole=hero.visual?.mesh?.name==="MainCharacterFBX"?.045:0;
-    const ground=world.campFloor?.(c.x,c.z,floor)??floor;
+    const ground=standingFloor(world,c.x,c.z,hero.root.position.y,floor);
     const toePoint=rawFeet[side]?.toePoint??(toe?point(toe):c.clone().addScaledVector(forward,.13));
-    function groundAt(x,z){const h=world.sample(x,z).h;return world.campFloor?.(x,z,h)??h;}
+    function groundAt(x,z){return standingFloor(world,x,z,hero.root.position.y);}
     const toeGround=groundAt(toePoint.x,toePoint.z),heelGround=groundAt(c.x-forward.x*.075,c.z-forward.z*.075);
     const weight = 1 - T.MathUtils.smoothstep(c.y - hero.root.position.y, 0.12, 0.29);
     // Keep the terrain correction continuous as the sampled floor changes under a moving foot.
@@ -90,6 +91,11 @@ export function plantFeet(hero, world, options={}) {
     const stance=walking&&!!options.moving&&remembered.relative!=null&&
       relative-remembered.relative<-.001&&toeHeight<.095&&c.y-hero.root.position.y<.21;
     remembered.relative=relative;
+    // Expose the same true stance transition used by the foot plant solver.
+    // A minimum swing time rejects tiny blending-induced contact flicker.
+    const soundContact=!!options.onContact&&stance&&(remembered.soundAir??.20)>=.075;
+    if(stance)remembered.soundAir=0;
+    else remembered.soundAir=Math.min(1,(remembered.soundAir??.20)+dt);
     if(remembered.clip!==clip||!walking||!options.moving){
       remembered.anchor=null;remembered.lock=0;
     }
@@ -127,5 +133,6 @@ export function plantFeet(hero, world, options={}) {
     aim(hip,knee,mid);
     aim(knee,foot,target);
     foot.quaternion.copy(orientation(knee).invert().multiply(original));
+    if(soundContact)options.onContact(side,point(foot));
   }
 }

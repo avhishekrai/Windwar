@@ -1,3 +1,4 @@
+import {boatSaveKey,validBoatSave} from "./boatSave.js";
 import { validEconomy } from "./economy.js";
 import {valid,key} from "./kirat.js";
 import {npcSaveKey,validNpcSave} from "./npcBrain.js";
@@ -32,6 +33,7 @@ export function importProgress(storage,text){
  const sites=doc.saves['windward.sites'];if(sites!==undefined&&(!Array.isArray(sites)||sites.length>1000||sites.some(v=>typeof v!=='string'||v.length>300)))throw Error('Invalid discoveries save');
  if(doc.saves[checkpointKey]!==undefined&&!validCheckpoint(doc.saves[checkpointKey]))throw Error('Invalid safe-position save');
  if(doc.saves[npcSaveKey]!==undefined&&!validNpcSave(doc.saves[npcSaveKey]))throw Error("Invalid villager memories");
+ if(doc.saves[boatSaveKey]!==undefined&&!validBoatSave(doc.saves[boatSaveKey]))throw Error("Invalid boat save");
  const entries=keys.filter(k=>doc.saves[k]!==undefined);
  if(!entries.length)throw Error("This file has no saved progress");
  // Validate before touching progress, then preserve a recoverable copy and replace atomically.

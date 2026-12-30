@@ -7,7 +7,7 @@ import * as T from "three";
 import { tile, height } from "./land.js";
 import { grove, meadow, meadowWork, remove } from "./flora.js";
 import { groundMaterial } from "./material.js";
-import { obstacleCache } from "./performance.js";
+import { obstacleCache,terrainTileRadius } from "./performance.js";
 export class World {
   constructor(scene, q) {
     this.scene = scene;
@@ -19,6 +19,7 @@ export class World {
     this.queue = [];
     this.done = [];
     this.busy = new Set();
+    this.evictionQueue=new Map();this.renderBudget=0;
     this.landmarks = [];
     this.obstacleCache = obstacleCache();
     this.workers = Array.from(
@@ -47,9 +48,9 @@ export class World {
     this.alpineTrek=inTrekRegion(x,z);
     const cx = Math.floor(x / tile),
       cz = Math.floor(z / tile),
-      r = [6, 9, 10, 12][this.q];
-    if (this.center !== cx + "," + cz) {
-      this.center = cx + "," + cz;
+      r = terrainTileRadius(this.q,this.renderBudget,this.alpineTrek);
+    if (this.center !== cx + "," + cz || this.radius!==r) {
+      this.center = cx + "," + cz;this.radius=r;
       this.queue = [];
       this.wanted = new Map();
       for (let i = cx - r; i <= cx + r; i++)
@@ -69,14 +70,23 @@ export class World {
             });
         }
       this.queue.sort((a, b) => a.priority - b.priority);
-      for (let [id, c] of this.map)
-        if (!this.wanted.has(id)) {
-          remove(c.group);
-          this.map.delete(id);
-        }
+      for (let [id, c] of this.map){
+        if (!this.wanted.has(id)) {c.group.visible=false;this.evictionQueue.set(id,c);}
+        else{c.group.visible=true;this.evictionQueue.delete(id);}
+      }
+    }
+    // Hide obsolete terrain instantly but spread geometry disposal across
+    // frames. A return from Everest no longer destroys hundreds of GPU objects
+    // in one frame. Reuse a tile if the player turns back before disposal.
+    const trimStart=performance.now();let removed=0;
+    for(const [id,c] of this.evictionQueue){
+      if(removed>=5||(removed>0&&performance.now()-trimStart>1.4))break;
+      this.evictionQueue.delete(id);
+      if(this.wanted.has(id)||this.map.get(id)!==c)continue;
+      remove(c.group);this.map.delete(id);removed++;
     }
     const installStart = performance.now();
-    for (let t = 0; t < 3 && this.done.length && (t === 0 || performance.now() - installStart < 3); t++) {
+    for (let t = 0; t < Math.max(1,3-this.renderBudget) && this.done.length && (t === 0 || performance.now() - installStart < 3); t++) {
       let data = this.done.shift(),
         { id, l, pos, norm, layers, indices } = data;
       this.busy.delete(id);
@@ -118,12 +128,12 @@ export class World {
       this.treeRefresh=[...this.map.values()].filter(c=>c.refresh);
     }
     // Change nearby tree LODs separately rather than rebuilding every near tile in one frame.
-    if(this.treeRefresh?.length){const c=this.treeRefresh.shift();if(c.group.parent)c.refresh(x,z);}
+    if(this.treeRefresh?.length){const c=this.treeRefresh.shift();if(c.group.parent&&c.group.visible)c.refresh(x,z);}
     this.obstacles = this.obstacleCache(this.map, cx, cz);
-    const moveGrass=Math.hypot(x-this.gx,z-this.gz)>8;
+    const moveGrass=Math.hypot(x-this.gx,z-this.gz)>5;
     const forced=this.gx===Infinity;
     if((!this.grass&&this.map.size>=12)||forced||(!this.grassWork&&moveGrass)){
-      const gx=Math.round(x/6)*6,gz=Math.round(z/6)*6;
+      const gx=Math.round(x/4)*4,gz=Math.round(z/4)*4;
       const args=[this.scene,gx,gz,(a,b)=>this.sample(a,b),this.q,
         (a,b,pad=.42)=>inTrekRegion(a,b)||cityLot(a,b)||shrineClear(a,b)||harvestClear(a,b)||houseVegetationClear(this.household?.doors,a,b,pad)||pavilionVegetationClear(a,b,pad)||this.woodWaterClear?.(a,b)||this.campClear?.(a,b,pad)];
       if(forced||!this.grass||Math.hypot(x-this.gx,z-this.gz)>36){

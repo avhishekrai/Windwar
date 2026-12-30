@@ -1,3 +1,4 @@
+import {withinChulo} from "./standingFloor.js";
 import { wallRack } from "./wallRack.js";
 import { bedRoutine, recline, sleepDuration } from "./bedtime.js";
 import * as T from "three";
@@ -64,10 +65,11 @@ export function homeActions(world, hero, ui, store, save, say, bow) {
     undo();
     restore?.();
   };
+  ui.storySpoon=spoon;
   ui.storyStir=(d,t)=>animate({kind:"cook",clock:t,t:1,d});
   ui.endStir=undo;
   ui.stamina = 100;
-  function nearby() {
+  function nearby(key) {
     const d = world.household?.doors.find(
       (d) =>
         Math.abs(p.z - d.z) < 1.51 &&
@@ -80,13 +82,13 @@ export function homeActions(world, hero, ui, store, save, say, bow) {
       v = p.z - d.z;
     if (u < -2.75 && Math.abs(v + 0.17) < 1.22)
       return { d, kind: "bed", x: -3.99, z: -0.15, yaw: Math.PI / 2 };
-    if (u > 0.015 && u < 1.1 && v > 0.54)
+    if (key!=="KeyK" && u > 0.015 && u < 1.1 && v > 0.54)
       return { d, kind: "seat", x: 0.74, z: 1.032, yaw: -Math.PI / 2 };
-    if (u > -0.42 && u < 1.18 && Math.abs(v + 0.18) < 0.79)
+    if (withinChulo(p,d))
       return { d, kind: "cook", x: 0.72, z: -0.18, yaw: Math.PI / 2 };
   }
   function begin(key, blocked) {
-    const site = nearby();
+    const site = nearby(key);
     if (!site || key !== (site.kind === "cook" ? "KeyK" : "KeyZ")) return false;
     if (blocked || ui.combat.threat) {
       say("Finish your current action and get to safety first");

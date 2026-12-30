@@ -1,6 +1,6 @@
 import {trekPath,trekWaypoints,viewpointPath,viewpointSite,summitApproachPath,summitApproachSite} from "./gokyoRoute.js";
 import { alpineSites, mapWidth, settlementBlend } from "./himalaya.js";
-import {baseZ,topZ,lineX} from "./summitRoute.js";
+import {baseZ,topZ,lineX,summitPath} from "./summitRoute.js";
 import { height, waterLevel, trail } from "./land.js";
 import { navigationInfo } from "./navigation.js";
 
@@ -366,7 +366,17 @@ export function createTrailMap({
     drawTerrain(ctx, view, size, terrain, atlas);
     if(data.trek||centerMode==="trek"||Array.isArray(centerMode)){
       const line=(path,color,dash)=>{ctx.save();ctx.beginPath();path.forEach(([x,z],i)=>{const p=mapPoint(x,z,view,size);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.lineJoin="round";ctx.lineCap="round";ctx.lineWidth=5;ctx.strokeStyle="#26333a";ctx.stroke();ctx.setLineDash(dash);ctx.lineWidth=2.5;ctx.strokeStyle=color;ctx.stroke();ctx.restore();};
-      line(trekPath,"#ffdb87",[]);line(viewpointPath,"#9ce9f3",[5,3]);line(summitApproachPath,"#ed9a53",[]);line(Array.from({length:106},(_,i)=>{const z=baseZ+(topZ-baseZ)*i/105;return [lineX(z),z]}),"#ff754b",[5,3]);
+      line(trekPath,"#ffdb87",[]);line(viewpointPath,"#9ce9f3",[5,3]);line(summitApproachPath,"#ed9a53",[]);let start=0;
+      for(let i=1;i<summitPath.length;i++){
+       if(summitPath[i][4]!==summitPath[start][4]||i===summitPath.length-1){
+        const rope=summitPath[start][4];line(summitPath.slice(start,i+1),rope?"#ff754b":"#ed9a53",rope?[5,3]:[]);
+        start=i;
+       }
+      }
+    }
+    if(!data.trek&&Array.isArray(data.route)&&data.route.length>1){
+      ctx.save();ctx.beginPath();data.route.forEach(([x,z],i)=>{const p=mapPoint(x,z,view,size);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);});
+      ctx.lineJoin="round";ctx.lineCap="round";ctx.lineWidth=6;ctx.strokeStyle="#162929";ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle="#ffd273";ctx.setLineDash([6,3]);ctx.stroke();ctx.restore();
     }
     const markers = mapMarkers(data.trek||centerMode==="trek"||Array.isArray(centerMode)?{...data,trek:true}:data, sites);
     for (const marker of markers) drawMarker(ctx, marker, view, size);
@@ -391,6 +401,7 @@ export function createTrailMap({
     summary.textContent =
       (data.objective?.desc || "Explore freely.") +
       (hasTarget ? " • " + distance + " m away." : " No active waypoint.");
+    if(!data.trek&&Array.isArray(data.route)&&data.route.length>1){const length=data.route.slice(1).reduce((sum,v,i)=>sum+Math.hypot(v[0]-data.route[i][0],v[1]-data.route[i][1]),0);summary.textContent+=" · Gold dashed line: walkable route, about "+Math.round(length)+" m.";}
     if (Array.isArray(centerMode)) {
       const [name, x, z] = centerMode,
         info = navigationInfo(data.player, [x, z], data.heading);

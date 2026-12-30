@@ -64,10 +64,13 @@ export function createDirector(world,camera,hero,ui,controller,elements,onChange
   if(elements){
    elements.panel.classList?.toggle("story-title",scene.story==="intro"&&t<6.2);
    if(elements.fade)elements.fade.style.opacity=String(frame.fade*(1-handoff));
-   if(elements.nepali)elements.nepali.textContent=cue?.ne||"";
-   if(elements.speaker)elements.speaker.textContent=cue?.speaker||frame.label;
-   elements.line.textContent=cue?.en||"";
-   elements.subtitle.textContent=staged?scene.subtitle:scene.story==="intro"&&t<6.2?scene.subtitle:"CHAPTER I   /   ECHOES OF KIRAT";
+   // Avoid rebuilding both subtitle text nodes on every rendered frame.
+   const subtitle=staged||scene.story==="intro"&&t<6.2?scene.subtitle:"CHAPTER I   /   ECHOES OF KIRAT";
+   const speaker=cue?.speaker||frame.label;
+   if(elements.nepali&&elements.nepali.textContent!==(cue?.ne||""))elements.nepali.textContent=cue?.ne||"";
+   if(elements.speaker&&elements.speaker.textContent!==speaker)elements.speaker.textContent=speaker;
+   if(elements.line.textContent!==(cue?.en||""))elements.line.textContent=cue?.en||"";
+   if(elements.subtitle.textContent!==subtitle)elements.subtitle.textContent=subtitle;
   }
  }
  function update(dt){

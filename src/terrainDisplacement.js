@@ -1,7 +1,7 @@
 import {noise,smooth,trail,waterLevel,benches} from "./land.js";
 import {district,oldTown} from "./district.js";
 import {inTrekRegion,trekTrailDistance} from "./gokyoRoute.js";
-import {baseZ,topZ,lineX} from "./summitRoute.js";
+import {baseZ,topZ,nearestSummitRoute} from "./summitRoute.js";
 
 // Deterministic, world-space procedural elevation map, sampled into actual terrain vertices.
 export function reliefHeightMap(x,z){
@@ -34,7 +34,7 @@ export function terrainReliefMask(x,z,h){
     mask*=rectangularClear(x,z,district.x,district.z,82,92);
     mask*=rectangularClear(x,z,oldTown.x,oldTown.z,112,132);
   }
-  if(z<baseZ+20&&z>topZ-20)mask*=smooth(7,18,Math.abs(x-lineX(z)));
+  if(z<baseZ+20&&z>topZ-20)mask*=smooth(7,18,nearestSummitRoute(x,z)?.distance??Infinity);
   if(inTrekRegion(x,z))mask*=smooth(3.2,10,trekTrailDistance(x,z));
   else if(z>-455&&z<180)mask*=.48+.52*smooth(1.4,5,Math.abs(x-trail(z)));
   return mask;

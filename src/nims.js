@@ -1,3 +1,4 @@
+import {sectionAt} from "./summitRoute.js";
 import {guidePerformance} from './guidePerformance.js';
 import {analyzeSpeech,sampleSpeech} from './speechFeatures.js';
 import {nimsSpeechData} from './nimsSpeechData.js';
@@ -10,13 +11,15 @@ import { bodyBlocks } from "./peopleCollision.js";
 import { trekPath } from "./gokyoRoute.js";
 
 import {garment} from "./garment.js";
-import { guideRoute, guidePoint } from "./guideRoute.js";
+import { guideRoute, guidePoint, station as guideStation } from "./guideRoute.js";
+import {nearestSummitRoute} from "./summitRoute.js";
 import { guideClimb } from "./guideClimb.js";
+import {guideFooting} from "./guideFooting.js";
 const [cx, cz] = trekPath.at(-1);
 export const campSpawn = { x: cx + 3.44, z: cz - 2.32, heading: Math.PI };
 export function expeditionGuide(world) {
   const route = guideRoute();
-  let rig, coat, acting;
+  let rig, coat, acting, walkingFeet, previousRescue=null;
   const height = (x, z) => world.sample(x, z).h;
   const actor = new T.Group(),
     p = actor.position;
@@ -37,7 +40,7 @@ export function expeditionGuide(world) {
   };
   const voice = new Audio("/nims-quote.mp3"),
     caption = document.getElementById("nims-talk");
-  const line = "Giving up is not in the blood, sir.";
+  let line="Giving up is not in the blood, sir.";
   const volume = document.getElementById("sound");
   const trail = trailVoice(volume);
   volume.addEventListener("input", () => (voice.volume = Number(volume.value)));
@@ -62,7 +65,7 @@ export function expeditionGuide(world) {
     test.onloadedmetadata = async () => {
       try{customFrames=(await featuresFor(file)).frames}catch{URL.revokeObjectURL(url);label.textContent='Could not decode audio for lip sync.';return}
       if (custom) URL.revokeObjectURL(custom);
-      custom = url;
+      custom = url; line=file.name;
       voice.src = url;
       label.textContent = "Using " + file.name;
     };
@@ -117,7 +120,7 @@ export function expeditionGuide(world) {
     });
     scene.scale.setScalar(0.00945);
     actor.add(scene);
-    rig = guideClimb(world, actor, scene);
+    rig = guideClimb(world, actor, scene);walkingFeet=guideFooting(actor,scene);
     acting=guidePerformance(actor,scene);
     parka=garment(scene.getObjectByProperty("isSkinnedMesh",true),actor,"parka");
     coat = snowCoat(
@@ -163,13 +166,13 @@ export function expeditionGuide(world) {
   }
   const headPose = new T.Quaternion(),
     spinePose = new T.Quaternion();
-  function reset() {
+  function reset() {previousRescue=null;
     route.reset();
     trail.reset();
     coat?.undo();
-    rig?.undo();
+    rig?.undo();walkingFeet?.undo();
     acting?.undo();
-    actor.userData.onIce = false;
+    actor.userData.onIce = false;actor.userData.rescueDig=false;
     silence();
     p.set(cx + 1.85, 0, cz + 0.35);
     actor.rotation.y = Math.PI;
@@ -192,11 +195,11 @@ export function expeditionGuide(world) {
     return true;
   }
   function update(player, dt, enabled, attached, available=true, descending=false) {
-    if(!available){silence();near=false;actor.visible=false;coat?.undo();rig?.undo();acting?.undo();return;}
+    if(!available){silence();near=false;actor.visible=false;coat?.undo();rig?.undo();walkingFeet?.clear();acting?.undo();return;}
     coat?.undo();
-    rig?.undo();
+    rig?.undo();walkingFeet?.undo();
     acting?.undo();
-    actor.userData.onIce = false;
+    actor.userData.onIce = false;actor.userData.rescueDig=false;
     const d = Math.hypot(player.x - p.x, player.z - p.z);
     near = false;
     caption.hidden = true;
@@ -216,6 +219,9 @@ export function expeditionGuide(world) {
     const speaking = performance.now() < until;
     time += dt;
     const slide = world.slide?.guided ? world.slide : null;
+    const previousX=p.x,previousZ=p.z;
+    if(!slide&&previousRescue&&route.progress!==null){const at=nearestSummitRoute(p.x,p.z);if(at)route.reset(guideStation+at.s);previousRescue=null;}
+    if(slide)previousRescue=slide;
     const guiding = route.progress !== null;
     let step;
     if (guiding) {
@@ -225,6 +231,7 @@ export function expeditionGuide(world) {
         attached,
         height, descending,
       );
+      if(step.climbing&&(!sectionAt(step.z).rope||slide))step.climbing=false;
       p.x = slide?.guideX ?? step.x;
       p.z = slide?.guideZ ?? step.z;
     }
@@ -232,8 +239,8 @@ export function expeditionGuide(world) {
       ? speaking || step.done || (step.waiting && !step.climbing && !step.hold)
       : d < 5 || speaking;
     const yaw =
-      slide?.buried && slide.time > 10 && slide.time < 20
-        ? (-slide.side * Math.PI) / 2
+      slide?.buried && slide.guideReady
+        ? Math.atan2(player.x-p.x,player.z-p.z)
         : facing
           ? Math.atan2(player.x - p.x, player.z - p.z)
           : guiding
@@ -242,6 +249,9 @@ export function expeditionGuide(world) {
     const delta = yaw - actor.rotation.y;
     actor.rotation.y +=
       Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 6);
+    if(slide&&guiding&&!slide.guideReady){
+      const dx=p.x-previousX,dz=p.z-previousZ;if(Math.hypot(dx,dz)>.001)actor.rotation.y=Math.atan2(dx,dz);
+    }
     if (!guiding) {
       if (Math.abs(target - p.x) < 0.14) {
         target = target < cx ? cx + 1.85 : cx - 2;
@@ -258,14 +268,14 @@ export function expeditionGuide(world) {
     } else {
       speed = T.MathUtils.damp(
         speed,
-        step.climbing ? 0 : Math.min(1, step.delta / Math.max(0.001, dt)),
+        slide?(slide.guideReady?0:Math.min(1,Math.hypot(p.x-previousX,p.z-previousZ)/Math.max(.001,dt))):step.climbing ? 0 : Math.min(1, step.delta / Math.max(0.001, dt)),
         12,
         dt,
       );
     }
     p.y = height(p.x, p.z);
     stride.timeScale = guiding
-      ? Math.min(2.25, step.delta / Math.max(dt, 0.001) / 0.93)
+      ? Math.min(2.25, (slide?Math.hypot(p.x-previousX,p.z-previousZ):step.delta) / Math.max(dt, 0.001) / 0.93)
       : 1;
     stride.weight = speed;
     idle.weight = 1 - speed;
@@ -291,9 +301,10 @@ export function expeditionGuide(world) {
     head.rotation.y+=performanceState.talking?.025*Math.sin(performanceState.time*2.2)*performanceState.features[0]:0;
     spine.rotation.x += 0.015 * Math.sin(time * 2.5);
     actor.userData.onIce = !!step?.climbing;
-    if (step?.climbing) rig.animate(step);
+    actor.userData.rescueDig=!!(slide?.buried&&slide.guideReady&&slide.dig>0&&slide.dig<1);
+    if (step?.climbing||actor.userData.rescueDig) {walkingFeet?.clear();rig.animate({...step,slope:step?.slope??0,delta:step?.delta??0,dt});} else {rig.axe.visible=false;rig.clear();walkingFeet?.apply(world,dt,speed>.06);}
     parka(dt,{gust:world.gust});
-    coat.update(dt, world.snowRate || 0, !world.haul && !slide && !speaking && !trail.active);
+    coat.update(dt, world.snowRate || 0, !step?.climbing && !world.haul && !slide && !speaking && !trail.active);
     if (coat.brushing) rig.axe.visible = false;
     near = enabled && !attached && d < 4.3 && Math.abs(player.y - p.y) < 2;
     let message = "";
@@ -302,7 +313,7 @@ export function expeditionGuide(world) {
     else if (!guiding && near) message = "Y · Ask Nims Dai to guide you";
     else if (step?.done)
       message = d < 5 ? "Everest summit · 8,849 m" : "Waiting at the summit";
-    else if (step?.hold) message = "8 · Clip in at the orange rope";
+    else if (step?.hold) message = "8 · Join the orange-marked summit route";
     else if (step?.waiting)
       message = "Waiting for you · " + Math.round(d) + " m";
     else if (guiding && time % 18 < 3)
@@ -314,7 +325,7 @@ export function expeditionGuide(world) {
         world.haul.time < 1.12
           ? "Fall arrested · Rope secured"
           : "Pulling you back up";
-    if (slide) message = slide.message;
+    if(slide)message=slide.recoveredAt!==null?"You are safe now. Let us continue.":slide.buried?(slide.guideReady?"Hold on! I am digging you out.":"Stay calm, Kiran! I am coming."):slide.safe?"Stay clear of the snow.":"Move to shelter! Follow me.";
     if (enabled && message) {
       caption.firstElementChild.textContent=speaking?'NIMS DAI · SUPPLIED RECORDING':anecdote?(performanceState.recorded?'NIMS DAI · SUPPLIED DIALOGUE':'NIMS DAI · CAPTION ONLY'):'NIMS DAI · HIMALAYAN LEGEND';
       caption.hidden = false;

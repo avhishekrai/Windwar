@@ -1,3 +1,4 @@
+import {progressStorage} from "./climbPractice.js";
 import {registerCampWeatherRoof} from "./roofWeather.js";
 import {inTrekRegion} from "./gokyoRoute.js";
 import {cabinVegetationClear,houseVegetationClear} from "./vegetationFootprints.js";
@@ -126,7 +127,7 @@ function cabin(level, mat) {
 }
 export function camp(world, camera, hero, ui, controller, fauna, canvas) {
   const key = "windward.camp.1",
-    store = JSON.parse(localStorage.getItem(key) || "null") || {
+    store = JSON.parse(progressStorage().getItem(key) || "null") || {
       wood: 0,
       level: 0,
       bow: 0,
@@ -157,7 +158,7 @@ export function camp(world, camera, hero, ui, controller, fauna, canvas) {
   const save = () => {
     for (const id in store.used)
       if (store.used[id] <= Date.now()) delete store.used[id];
-    try { localStorage.setItem(key, JSON.stringify(store)); } catch {}
+    try { progressStorage().setItem(key, JSON.stringify(store)); } catch {}
   };
   store.friends??=[];
   ui.market=brain=>market(store,save,ui,brain);

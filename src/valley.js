@@ -1,3 +1,6 @@
+import {cutWoodMaterial} from "./treeFelling.js";
+import {registerCameraProp} from "./cameraOcclusion.js";
+import {houseSites} from "./houseSites.js";
 import {registerVillageWeatherRoofs,registerPavilionWeatherRoof} from "./roofWeather.js";
 import {bedrooms, sleepingPlaces,nightBlock} from "./night.js";
 import {doko,milletBed} from "./harvestAssets.js";
@@ -65,6 +68,7 @@ export function valley(world, ui, audio, hero) {
     obj.position.set(x, world.heightAt(x, z), z);
     scene.add(obj);
     objects.push(obj);
+    if(!building)registerCameraProp(world,obj);
     return obj;
   }
   function placeModel([x,z],name,obj){obj.name=name;obj.position.set(x,world.heightAt(x,z),z);scene.add(obj);objects.push(obj);return obj;}
@@ -395,18 +399,7 @@ export function valley(world, ui, audio, hero) {
       placeModel(pt,"Millet terrace",milletBed((Math.abs(x*17+z*43)*100|0)+i*17));
     }
   }
-  for (const [x, z] of [
-    home,
-    [-8, -8.25],
-    [23.5, -16], // Bir: allow room for the enlarged roofs, bedrooms and millet terraces.
-    [-51, -49],
-    [-215, -232],
-    [-223, -265],
-    [-246, -232],
-    [-218, -187],
-    [-182, -150],
-    [-72, -48],[-8,-32],[-8,-103],
-  ])
+  for (const [x,z] of houseSites)
     house(x - 1, z - 4);
   world.household=household(world,doors);
   ui.aamaHouse=doors.find(d=>d.owner==="Aama");
@@ -526,10 +519,19 @@ export function valley(world, ui, audio, hero) {
   piece(0x623c2a, 0, 0.33, 0, 1, 0.68, 0.75);
   piece(cream, 0, 0.69, 0, 0.48, 0.06, 0.38);
   place([-147, -119], "Truck ledger");
-  for (let i = 0; i < 7; i++) {
-    piece(wood, 0, 0, 0, 0.8, 1.2, 0.8, 0, 0, cone);
-    piece(0x508ea1, 0, 0.54, 0, 0.84, 0.09, 0.84, 0, 0, cone);
-    place([-145 - i * 1.9, -119 + Math.sin(i) * 4], "Marked stump");
+  const cutBark=new T.MeshStandardMaterial({...(world.workSurfaces?.pine||{}),color:0xcbb291,roughness:.92,metalness:0,normalScale:new T.Vector2(.9,.9)});
+  const cutPaint=new T.MeshStandardMaterial({color:0x467f99,roughness:.97,metalness:0});
+  for (let i=0;i<7;i++){
+    const r=.35+.045*Math.sin(i*2.17),h=.46+.17*(.5+.5*Math.sin(i*3.1)),obj=new T.Group();
+    const geo=new T.CylinderGeometry(r*.91,r*1.13,h,24,3,false);
+    const p=geo.attributes.position;
+    for(let j=0;j<p.count;j++){const x=p.getX(j),z=p.getZ(j),angle=Math.atan2(z,x);const wobble=1+.045*Math.sin(angle*7+i)+.028*Math.sin(angle*11);p.setX(j,x*wobble);p.setZ(j,z*wobble);}
+    geo.computeVertexNormals();const trunk=new T.Mesh(geo,[cutBark,cutWoodMaterial(),cutWoodMaterial()]);
+    trunk.position.y=h*.5-.04;trunk.castShadow=trunk.receiveShadow=true;obj.add(trunk);
+    const paint=new T.Mesh(new T.CylinderGeometry(r*1.025,r*1.04,.095,10,1,true,i*.7,.67),cutPaint);paint.position.y=h*.58;paint.name="Weathered blue boundary paint";obj.add(paint);
+    const x=-145-i*1.9,z=-119+Math.sin(i)*4;
+    placeModel([x,z],"Marked stump",obj);obj.updateMatrixWorld(true);registerCameraProp(world,trunk);
+    world.landmarks.push([x,obj.position.y,z,r*.93,h]);
   }
   piece(wood, 0, 0.32, 0, 0.6, 5, 0.6, 0, 1.5, cone);
   const log = place([-116, -99], "Spring blockage");
@@ -723,7 +725,7 @@ export function valley(world, ui, audio, hero) {
     });
     world.shrine.update(dt,p,hour,weather);
     const fastNight=ui.chore?.kind==="bed"&&ui.chore.untilDawn>0&&!ui.chore.exiting;
-    const rounds=fastNight?6:1;
+    const rounds=fastNight?6:1;world.household.setPlayer(p,ui.chore?.kind!=="bed");
     for(let j=0;j<rounds;j++)world.farm?.update(dt,p,hour,weather);
     world.courtyardCooking=false;
     for(let j=0;j<rounds;j++){tick(dt,p,s,hour,weather,o,j===rounds-1?dt*rounds:0);updateDoors(dt,p);}

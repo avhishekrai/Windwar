@@ -87,6 +87,16 @@ assert.equal(canvas.dataset.npcVoice,"playing");assert.equal(voice.active,true);
 let idx=[...entry.rms].findIndex(c=>Number(c)>0);assert.ok(idx>=0);context.currentTime=(idx+.5)/20;
 voice.update(.1,player,false,0);assert.ok(ui.npcSpeech.amount>0);assert.equal(ui.npcSpeech.speaker,"Aama");
 assert.ok(voiceEnvelope(entry,entry.duration)===0);
+const nearVolume=+canvas.dataset.npcVoiceVolume;
+let prevVolume=nearVolume;
+for(const x of [-2,-4,-6,-9]){
+ voice.update(.01,{x,y:0,z:0},false);
+ const v=+canvas.dataset.npcVoiceVolume;assert(v<=prevVolume);prevVolume=v;
+}
+assert.equal(prevVolume,0);assert(voice.active,"silent before interruption");
+voice.update(.01,player,false);
+assert(+canvas.dataset.npcVoiceVolume>0);
+
 voice.speak({speaker:"Aama",en,position:pos});await new Promise(r=>setImmediate(r));assert.equal(sources.length,1,"Repeated key stacked sound");
 voice.speak({speaker:"Bir",en:npcLine({name:"Bir"},{stage:0}),position:pos});await new Promise(r=>setImmediate(r));
 assert.equal(sources.length,2);assert.equal(sources[0].stopped,true);assert.ok(ended.includes("Aama"));

@@ -104,3 +104,10 @@ export function resolutionController(maximum, minimum = .55) {
     },
   };
 }
+
+// Fine detail near Kiran stays identical. Only far terrain is shed during
+// sustained overload; the mountain panoramas retain their full horizon.
+export function terrainTileRadius(q,load=0,alpine=false){
+ const base=[6,9,10,12][q]??9;if(alpine)return base;
+ return Math.max(5,base-(q>=2?Math.max(0,Math.min(2,load)):load>=2?1:0));
+}

@@ -1,3 +1,4 @@
+import {nearHouse} from "./houseSites.js";
 import {inTrekRegion,trekTrailDistance} from "./gokyoRoute.js";
 import {onRoute} from "./summitRoute.js";
 import { jungle, clearing } from "./valleyMap.js";
@@ -163,12 +164,12 @@ self.onmessage = ({ data: { i, j, l, id, q=1 } }) => {
   if (l === 0)
     for (const [x, z, h, a, t] of [
       [-7.95, -6, 14, 1.3, 0],
-      [-10.3, -9, 13, 2, 1],
+      [-21, -20, 13, 2, 1],
       [12, -5, 17, 0.25, 1],
-      [22, -9, 14, 2, 0],
+      [29, -6, 14, 2, 0],
       [-16, -21, 12, 0.54, 0],
-      [25, -25, 11, 1.6, 1],
-      [-14, -12, 9, 1, 3],
+      [32, -25, 11, 1.6, 1],
+      [-21, -12, 9, 1, 3],
     ])
       if (Math.floor(x / tile) === i && Math.floor(z / tile) === j)
         trees.push([x, height(x, z), z, h, a, t, true]);
@@ -179,7 +180,9 @@ self.onmessage = ({ data: { i, j, l, id, q=1 } }) => {
     indices: new Uint16Array(indices),
   };
   postMessage(
-    { ...result, trees, rocks, id, i, j, l },
+    { ...result,
+      trees:trees.filter(([x,,z,h])=>!nearHouse(x,z,Math.max(2.4,h*.29))),
+      rocks:rocks.filter(([x,,z,r])=>!nearHouse(x,z,r+.3)), id, i, j, l },
     Object.values(result).map((a) => a.buffer),
   );
 };

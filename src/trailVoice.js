@@ -1,6 +1,8 @@
-// Fictional story dialogue. A trail cue is caption-only unless the player supplies a recording.
+// Fictional story dialogue. Use the supplied track when one is available.
 import {sampleSpeech} from './speechFeatures.js';
-export const cues = [
+import {station,peak} from "./guideRoute.js";
+import {baseZ,routeDistanceAtZ} from "./summitRoute.js";
+const recordedCues = [
   [
     10,
     "Kiran, see those orange markers? Stay close. I’ll wait at the bends.",
@@ -34,12 +36,12 @@ export const cues = [
     "The fixed rope is just ahead. Come alongside me and press eight to clip in.",
   ],
   [
-    855,
-    "Watch my rhythm, Kiran. Plant the axe, then bring your feet up.",
+    846,
+    "Kiran, walk towards the markers now.",
   ],
   [
-    947,
-    "Keep an eye on your oxygen gauge. If your grip starts to slip, stop and rest.",
+    867,
+    "Steep ice ahead. Take your axe when you clip in.",
   ],
   [
     1040,
@@ -58,6 +60,14 @@ export const cues = [
     "We made it, Kiran. Take in the view. Then we’ll turn around and head home.",
   ],
 ];
+// Keep the supplied dialogue and recording indexes unchanged. The old ridge
+// progress used Z metres; the new switchbacks use actual horizontal distance.
+export const cues=recordedCues.map(([old,text],index)=>[
+ index===recordedCues.length-1?peak:
+ index===9?station+routeDistanceAtZ(-882)-8:
+ index===8?station+routeDistanceAtZ(-814):
+ old>station?station+routeDistanceAtZ(baseZ-(old-station)):old,text
+]);
 export function trailVoice(volume) {
   const speech = new Audio();
   const overrides=new Map();

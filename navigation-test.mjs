@@ -1,3 +1,4 @@
+import {height,waterLevel} from "./src/land.js";
 import assert from "node:assert/strict";
 import {navigationInfo,missionDestination} from "./src/navigation.js";
 import {expedition} from "./src/kirat.js";
@@ -17,8 +18,8 @@ const story=expedition(storage,{spend:()=>true});
 assert.equal(story.objective(p,b,c).destination,missionDestination.bag);
 p.x=2;p.z=-9;story.act("KeyY");story.update(.05,p,b,c);
 assert.equal(story.state.step,"bag");
-p.x=-2;p.z=-117;story.act("KeyY");story.update(.05,p,b,c);
+p.x=-2;p.z=-117;p.y=Math.max(height(p.x,p.z),waterLevel(p.x,p.z));story.act("KeyY");story.update(.05,p,b,c);
 assert.equal(story.objective(p,b,c).destination,missionDestination.aama);
-p.x=9;p.z=-21;story.act("KeyY");story.update(.05,p,b,c);
+p.x=9;p.z=-21;p.y=height(p.x,p.z);story.act("KeyY");story.update(.05,p,b,c);
 assert.equal(story.objective(p,b,c).destination,missionDestination.build);
 console.log("Navigation directions, bearings, distance, goal names and waypoint changes passed.");

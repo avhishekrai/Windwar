@@ -1,5 +1,5 @@
 import * as T from "three";
-import { lineX, baseZ, topZ } from "./summitRoute.js";
+import { lineX, baseZ, topZ, nearestSummitRoute, routeDistanceAtZ, routePointAtDistance, summitRouteLength } from "./summitRoute.js";
 const { smoothstep: s, clamp } = T.MathUtils;
 export function avalanche(world, player, keys) {
   const group = new T.Group();
@@ -80,110 +80,83 @@ export function avalanche(world, player, keys) {
     load = 0;
     cooldown = 60;
   }
+  // A local right-hand vector follows the actual switchback instead of a
+  // fixed global X-axis. Escape stays on the wide, graded mountain shelf.
+  function atRoute(distance,lateral=0){
+    const u=clamp(distance,0,summitRouteLength),p=routePointAtDistance(u),
+      a=routePointAtDistance(u-.35),b=routePointAtDistance(u+.35),
+      dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+    const rightX=-dz/len,rightZ=dx/len;
+    const x=p.x+rightX*lateral,z=p.z+rightZ*lateral;
+    return {x,z,y:world.sample(x,z).h,rx:rightX,rz:rightZ};
+  }
   function start() {
-    const z = player.z,
-      x = lineX(z),
-      h = player.y;
-    const cost = (side) => {
-      let sum = 0;
-      for (let j = 1; j < 7; j++)
-        sum += Math.abs(world.sample(x + j * 0.44 * side, z).h - h);
+    const s0=nearestSummitRoute(player.x,player.z)?.s??routeDistanceAtZ(player.z),
+      center=atRoute(s0),h=player.y;
+    const cost=side=>{
+      let sum=0;
+      for(let j=1;j<7;j++)sum+=Math.abs(atRoute(s0,j*.44*side).y-h);
       return sum;
     };
-    const side = cost(1) <= cost(-1) ? 1 : -1;
-    const leader = world.leader;
-    const guided = !!(
-      leader?.visible &&
-      leader.userData.onIce &&
-      leader.position.distanceTo(player) < 15
-    );
-    event = world.slide = {
-      time: 0,
-      x,
-      z,
-      side,
-      guided,
-      offset: 0,
-      guideStart: leader?.position.clone(),
-      buried: false,
-      dig: 0,
-      cover: 0,
-    };
-    group.visible = true;
+    const side=cost(1)<=cost(-1)?1:-1;
+    const leader=world.leader;
+    // The guide can rescue on a walking traverse as well as on technical ice.
+    const guided=!!(leader?.visible&&Math.hypot(leader.position.x-player.x,leader.position.z-player.z)<15&&Math.abs(leader.position.y-player.y)<13);
+    const lateral=clamp((player.x-center.x)*center.rx+(player.z-center.z)*center.rz,-2.65,2.65);
+    event=world.slide={time:0,x:center.x,z:center.z,s0,s:s0,side,guided,lateral,offset:lateral*side,buried:false,dig:0,cover:0,
+      guideX:leader?.position.x,guideZ:leader?.position.z,guideReady:false,recoveredAt:null,safe:false,moving:false};
+    group.visible=true;
   }
   function advance(dt, slope) {
-    cooldown = Math.max(0, cooldown - dt);
-    if (!event) {
-      const danger =
-        world.snowRate > 0.71 &&
-        slope > 0.42 &&
-        player.z < baseZ - 12 &&
-        player.z > topZ + 22 &&
-        !world.haul;
-      load = clamp(
-        load +
-          (danger
-            ? dt * (0.8 + 0.5 * world.snowRate + 0.22 * world.gust)
-            : -dt * 1.5),
-        0,
-        18,
-      );
-      if (load < 18 || !danger || cooldown > 0) return false;
+    cooldown=Math.max(0,cooldown-dt);
+    if(!event){
+      const danger=world.snowRate>.71&&slope>.42&&player.z<baseZ-12&&player.z>topZ+22&&!world.haul;
+      load=clamp(load+dt*(danger?.8+.5*world.snowRate+.22*world.gust:-1.5),0,18);
+      if(load<18||!danger||cooldown>0)return false;
       start();
     }
-    const e = event,
-      t = (e.time += dt),
-      side = e.side,
-      key = side > 0 ? "D" : "A";
-    const approach = s(t, 9.3, 11.3),
-      arrived = t >= 11.3;
-    if (t < 8 && keys.has("Key" + key))
-      e.offset = Math.min(2.65, e.offset + dt * 1.65);
-    const safe = e.offset >= 2.05;
-    if (t >= 8 && !safe) e.buried = true;
-    const end = safe ? 12 : 20;
-    const back = s(t, end, end + 2.3);
-    player.x = e.x + side * e.offset * (1 - back);
-    player.y = world.sample(player.x, e.z).h;
-    e.dig = e.buried ? clamp((t - 11.3) / 8, 0, 1) : 0;
-    e.cover = e.buried ? s(t, 8, 8.85) * (1 - s(e.dig, 0.05, 1)) : 0;
-    e.swing = (e.dig * 5) % 1;
-    e.message =
-      t < 8
-        ? safe
-          ? "Stay here · Let the slide pass"
-          : "Avalanche! Hold " +
-            key +
-            " · Move " +
-            (side > 0 ? "right" : "left") +
-            " to shelter · " +
-            Math.ceil(8 - t) +
-            " s"
-        : safe
-          ? t < 12
-            ? "Stay clear of the snow"
-            : "Back to the rope"
-          : !arrived
-            ? "Buried in snow"
-            : e.dig < 1
-              ? (e.guided ? "Digging you out" : "Digging free") +
-                " · " +
-                Math.floor(e.dig * 100) +
-                "%"
-              : "Clear · Regaining footing";
-    if (e.guided) {
-      const g = e.guideStart,
-        move = s(t, 0.35, 3.3);
-      const digX = player.x + side * 1.31;
-      e.guideX = T.MathUtils.lerp(
-        T.MathUtils.lerp(g.x, e.x + side * 2.68, move),
-        digX,
-        e.buried ? approach : 0,
-      );
-      e.guideZ = T.MathUtils.lerp(g.z, e.z + 0.04, e.buried ? approach : 0);
-      e.guideX = T.MathUtils.lerp(e.guideX, g.x, back);
-      e.guideZ = T.MathUtils.lerp(e.guideZ, g.z, back);
+    const e=event,t=(e.time+=dt),side=e.side,key=side>0?"D":"A",oldX=player.x,oldZ=player.z;
+    const forward=Number(keys.has("KeyW"))-Number(keys.has("KeyS")),
+      lateral=Number(keys.has("KeyD"))-Number(keys.has("KeyA"));
+    const effort=!!(forward||lateral||keys.has("Space"));
+    // During the warning, and once sheltered, WASD keeps working.
+    // Do not overwrite the longitudinal coordinate with the trigger point.
+    if(t<8||e.safe||e.recoveredAt!==null){
+      const norm=Math.max(1,Math.hypot(forward,lateral));
+      e.s=clamp(e.s+forward*dt*1.7/norm,0,summitRouteLength);
+      e.lateral=clamp(e.lateral+lateral*dt*1.65/norm,-2.65,2.65);
     }
+    e.offset=e.lateral*side;
+    const sheltered=e.offset>=2.05||Math.abs(e.s-e.s0)>=10.5;
+    if(t>=8&&!e.safe&&!e.buried){e.safe=sheltered;e.buried=!sheltered;}
+    if(e.buried&&e.recoveredAt===null){
+      // Snow limits travel, but player input contributes to scrambling/digging.
+      // Guide digging progresses only once he has reached Kiran.
+      const canDig=e.guided?e.guideReady:t>=9.15;
+      if(canDig)e.dig=clamp(e.dig+dt*((e.guided?1/6.5:1/10)+(effort?.038:0)),0,1);
+      if(e.dig>=1)e.recoveredAt=t;
+    }
+    const finishAt=e.safe?12:e.recoveredAt;
+    const back=finishAt===null?0:s(t,finishAt,finishAt+2.3);
+    const pos=atRoute(e.s,e.lateral*(1-back));
+    player.set(pos.x,pos.y,pos.z);e.moving=Math.hypot(player.x-oldX,player.z-oldZ)>.002;
+    e.yaw=e.moving?Math.atan2(player.x-oldX,player.z-oldZ):null;
+    e.effort=effort;
+    e.cover=e.buried?s(t,8,8.85)*(1-s(e.dig,.05,1)):0;
+    e.swing=(e.dig*5)%1;
+    if(e.guided){
+      const approach=e.buried&&e.recoveredAt===null;
+      const target=approach?atRoute(e.s,e.lateral*(1-back)+side*1.30):
+        atRoute(e.s+2.0,side*2.6*(1-back));
+      const dx=target.x-e.guideX,dz=target.z-e.guideZ,d=Math.hypot(dx,dz),k=d>1e-6?Math.min(1,dt*(approach?2.25:2.7)/d):0;
+      e.guideX+=dx*k;e.guideZ+=dz*k;e.guideReady=approach&&d<.22;
+      e.guideReturnS=nearestSummitRoute(e.guideX,e.guideZ)?.s??e.s;
+    }
+    e.message=t<8?sheltered?"Sheltered - keep clear of the slide":"Avalanche! WASD move - hold "+key+" to shelter - "+Math.ceil(8-t)+" s":
+      e.safe?t<12?"Sheltered - you can keep moving":"Rejoin the trail":
+      e.recoveredAt!==null?"Clear - regain your footing":
+      e.guided&&!e.guideReady?"Buried - Nims Dai is coming to help":
+      (e.guided?"Digging you out - Nims Dai":"Digging free - move to help")+" - "+Math.floor(e.dig*100)+"%";
     mound.visible = e.cover > 0.001;
     mound.position.copy(player);
     mound.scale.set(
@@ -230,7 +203,7 @@ export function avalanche(world, player, keys) {
         dummy.position.set(
           e.guideX - side * 0.4 + side * u * (1 + i * 0.033),
           world.sample(e.guideX, e.guideZ).h + 0.69 + 2.1 * u - 3.1 * u * u,
-          e.z + 0.36 + u * (i % 7) * 0.15,
+          player.z + 0.36 + u * (i % 7) * 0.15,
         );
         dummy.scale.setScalar(0.024 + 0.032 * Math.abs(Math.sin(i)));
         dummy.updateMatrix();
@@ -238,7 +211,7 @@ export function avalanche(world, player, keys) {
       }
     }
     blocks.instanceMatrix.needsUpdate = true;
-    if (t >= end + 2.3) clear();
+    if(finishAt!==null&&t>=finishAt+2.3)clear();
     return true;
   }
   return { advance, clear };

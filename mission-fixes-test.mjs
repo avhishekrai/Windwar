@@ -1,0 +1,33 @@
+import * as T from "three";
+import {registerCameraProp,createCameraClearance} from "./src/cameraOcclusion.js";
+import {terrainTileRadius} from "./src/performance.js";
+import assert from "node:assert/strict";
+import {createMissionNavigator,routeSegment} from "./src/missionNavigation.js";
+import {expedition,missions,key,valid} from "./src/kirat.js";
+import {height,waterLevel} from "./src/land.js";
+import {readBoatSave,writeBoatSave,boatSaveKey} from "./src/boatSave.js";
+import {recoverCheckpoint,progressKeys,openGround} from "./src/mainMenu.js";
+import {storyTrekObjective} from "./src/everestStory.js";
+const world={sample:()=>({h:30.5,slope:0}),blocked:(x,y,z,r)=>Math.abs(z+10)<.6+r&&Math.abs(x-2)>1.2-r};
+const p={x:0,y:30.5,z:0},goal={target:[-2,-118],destination:"Satchel"};
+const nav=createMissionNavigator(world);let r;
+for(let n=0;n<100;n++){r=nav.update(p,goal,{step:"bag",budget:100,maxVisits:1000});if(r.status!=="pending")break}
+assert.equal(r.status,"route");assert(r.path.length>2);assert(r.target[0]>0,"must head toward gate rather than straight through wall");
+for(let i=1;i<r.path.length;i++)assert(routeSegment(world,r.path[i-1],r.path[i]),"all published route edges are traversable");
+assert(r.path.some((p,i)=>{if(!i)return false;let a=r.path[i-1];if((a[1]+10)*(p[1]+10)>0||a[1]===p[1])return false;let t=(-10-a[1])/(p[1]-a[1]);return Math.abs(a[0]+(p[0]-a[0])*t-2)<1;}),"uses gate");
+assert.equal(nav.update(p,{target:[2,-5],destination:"visible"},{step:"bag",budget:100}).status,"direct");
+const m=new Map(),store={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),get length(){return m.size},key:n=>[...m.keys()][n]};
+const c={wood:20,stone:10,cooked:4},b={aboard:true,root:{position:{x:0,y:0,z:-122.5}}},ui={spend:()=>true};
+m.set(key,JSON.stringify({i:missions[5].start+1,respect:0,rescue:null,introSeen:true}));
+let e=expedition(store,ui);const q={x:0,y:0,z:-122.5};e.update(.05,q,b,c);
+for(let i=0;i<300;i++){q.x=b.root.position.x-=.13;e.update(.05,q,b,c)}
+e.save();const before=e.objective(q,b,c).detail;e=expedition(store,ui);assert.equal(e.objective(q,b,c).detail,before);assert(before.startsWith("39 / 60"));
+assert(!valid({i:0,respect:0,rescue:null,rowed:Infinity}));assert(progressKeys.includes(boatSaveKey));
+const boat={version:1,x:-39,z:-122.5,yaw:.14,aboard:true};assert(writeBoatSave(store,boat));assert.deepEqual(readBoatSave(store),boat);assert(!writeBoatSave(store,{...boat,x:10000}));assert.deepEqual(readBoatSave(store),boat);
+m.set(key,JSON.stringify({i:missions[6].start+1,respect:0,rescue:null,introSeen:true}));e=expedition(store,ui);b.aboard=false;const cave={x:-155,z:-298,y:Math.max(height(-155,-298),waterLevel(-155,-298))+60};for(let i=0;i<120;i++)e.update(.05,cave,b,c);assert.equal(e.state.step,"listen");cave.y=height(cave.x,cave.z);for(let i=0;i<120;i++)e.update(.05,cave,b,c);assert.equal(e.state.step,"rai");
+const cp={version:1,x:0,y:30.5,z:-10,heading:0};assert(!openGround(world,cp));const safe=recoverCheckpoint(world,cp);assert(safe&&openGround(world,safe)&&Math.hypot(safe.x-cp.x,safe.z-cp.z)<4);
+const returnObj=storyTrekObjective({step:"returnClue"},{x:0,z:-800,y:52},true,true,null);assert.match(returnObj.interaction,/Unclip/);
+console.log("Gate path, collision-safe route, persisted rowing progress and position, safe checkpoint relocation, height gate and safe return cue passed.");
+const scene=new T.Scene(),w={};const post=new T.Mesh(new T.BoxGeometry(.3,2,.3),new T.MeshBasicMaterial());post.position.set(0,1,2);scene.add(post);registerCameraProp(w,post);const cam=createCameraClearance(w);assert(cam(new T.Vector3(0,1,0),new T.Vector3(0,1,4),4)<2);post.visible=false;assert.equal(cam(new T.Vector3(0,1,0),new T.Vector3(0,1,4),4),4);
+assert.deepEqual([0,1,2].map(l=>terrainTileRadius(3,l,false)),[12,11,10]);assert.equal(terrainTileRadius(3,2,true),12);
+console.log("True-mesh camera obstruction and sustained-load far-terrain budget verified.");

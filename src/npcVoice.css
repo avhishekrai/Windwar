@@ -5,3 +5,15 @@
 .npc-nepali:empty{display:none}
 .npc-english{font:400 clamp(12px,1.12vw,16px)/1.5 "Segoe UI",sans-serif;color:#dbe2dc;margin-top:3px}
 @media(max-height:520px){#npc-dialogue{bottom:8vh;padding:7px 12px}.npc-nepali{font-size:15px}.npc-english{font-size:11px}}
+
+/* A quieter subtitle style for conversations not addressed to the player. */
+.villager-overheard{position:absolute;left:50%;bottom:16vh;transform:translateX(-50%);width:min(680px,82vw);padding:7px 14px;text-align:center;border-radius:5px;background:#081719b8;color:#f7ecd6;text-shadow:0 2px 4px #000;pointer-events:none;z-index:2}
+.villager-overheard[hidden]{display:none}.villager-overheard .npc-speaker{font-size:10px;color:#dad5bd;margin-bottom:0}.villager-overheard .npc-nepali{font-size:clamp(14px,1.5vw,19px)}.villager-overheard .npc-english{font-size:clamp(11px,1vw,14px);margin-top:1px}
+
+/* Keep dialogue readable: the large place label and casual interaction hint
+   otherwise sit underneath the bilingual subtitle panel on narrow screens. */
+#hud:has(#npc-dialogue:not([hidden])) #place,body:has(#npc-dialogue:not([hidden])) #hud #place,
+body:has(#npc-dialogue:not([hidden])) #hud #prompt,#hud.guide-speaking #place {opacity:0;pointer-events:none}
+#hud #place,#hud #prompt{transition:opacity .22s ease}
+#hud.guide-speaking #alpine{right:3%;left:auto;top:7.5%;bottom:auto;transform:none;max-width:36vw;text-align:right;font-size:12px}
+#hud.guide-speaking:not(.summit-route) #prompt{opacity:0}

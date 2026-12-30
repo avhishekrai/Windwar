@@ -450,7 +450,7 @@ export function household(world, doors) {
   const light = new T.PointLight(0xff9544, 0, 4.6, 1.7);
   light.name = "Chulo glow";
   world.scene.add(light);
-  let time = 0;
+  let time = 0, questPlayer=null, playerCanVisit=true;
   world.houseFloor = (x, z, h) => {
     for (const d of doors) {
       const u = x - d.x,
@@ -537,8 +537,10 @@ export function household(world, doors) {
     const d = doors.find((d) => d.beds.some((b) => b.name === a.name));
     if (!d) return;
     const bed = d.beds.find((b) => b.name === a.name);
+    const questVisit=playerCanVisit&&questPlayer&&story===a.name&&Math.hypot(questPlayer.x-d.x,questPlayer.z-d.z)<14.5&&Math.abs(questPlayer.y-d.y)<4;
+    a.root.userData.questWake=!!questVisit;
     const night =
-      a.brain?.goal!=="flee"&&(hour >= (a.job==="shrine"?18.0:19.6) + (a.index % 4) * 0.08 || hour < 5.52 + (a.index % 4) * 0.08);
+      a.brain?.goal!=="flee"&&(hour >= (a.job==="shrine"?18.0:19.6) + (a.index % 4) * 0.08 || hour < 5.52 + (a.index % 4) * 0.08) && !questVisit;
     if (night && a.indoor) {
       a.bedRoute = { index: Math.min(a.indoor.stage, 2) };
       a.indoor = null;
@@ -640,5 +642,5 @@ export function household(world, doors) {
     );
     return task==="cook"&&a.brain?.goal==="meal"&&a.brain.mealTime>7?"eat":task;
   }
-  return { duty, update, outdoor, doors };
+  return { duty, update, outdoor, doors, setPlayer(p,canVisit=true){questPlayer=p;playerCanVisit=canVisit;} };
 }

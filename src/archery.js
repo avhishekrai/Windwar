@@ -180,7 +180,7 @@ export function archery(
     charge = 0;
   const reticle = document.getElementById("reticle");
   function toggle(allow) {
-    if (allow && !store.bow) return;
+    if (allow && (!store.bow||ui.alpineGear)) return;
     if (!allow && !ui.aim) return;
     ui.aim = allow && !ui.aim;
     // A second toggle reverses the same animation instead of teleporting
@@ -273,6 +273,7 @@ export function archery(
   }
   function update(dt, carry) {
     elapsed += dt;
+    if(ui.alpineGear){ui.aim=false;drawing=queued=false;lift=loading=charge=0;ui.equip=0;ui.equipping=ui.nocking=false;reticle.hidden=true;socket.visible=quiver.mount.visible=rig.visible=false;return;}
     const looking = bowLooking();
     if (looking) {
       drawing = queued = false;

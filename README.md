@@ -158,3 +158,12 @@ Nims Dai's expedition role is a fictional game portrayal and does not imply endo
 
 ## Smooth gameplay and rendering
 Ultra keeps full-quality materials and textures and starts at native display resolution. Auto gently lowers internal rendering resolution only during persistent slow frames, then recovers clarity; Native / maximum clarity locks native resolution. Balanced allows more scaling. The performance monitor reports the actual scene resolution. Local point lights reuse fixed shader slots; conservatively bounded NPCs outside the camera view are culled while their routines continue. Vegetation streams in small deterministic steps without removing the previous meadow before the next one is ready. Cached shadows/reflections update at a motion-aware cadence, and inactive volumetric lighting skips unnecessary GPU passes.
+
+### Real recorded walking audio
+Natural boot contacts use Nox_Sound CC0 mountain-boot and walking recordings (see footsteps-media.json and public/footsteps-CREDITS.txt). Kiran’s planted foot transitions select varied grass, dirt, gravel, rock, wood, mud, snow, shallow water, running and swimming samples. The previous synthesized bass/noise walking loop was removed.
+
+### Natural outdoor soundscape and repair audio
+CC0 real recordings replace the former seven continuously looping white-noise filters, synthetic bird chirps, synthetic thunder and tool strikes. Seven seamless short ambience loops respond to actual nearby water, region, weather, time, shelter, and distance; the waterfall is silent outside its location. Repair hammers are isolated, quieter, panned by their source and inaudible beyond 12 game metres. See public/natural-ambience-CREDITS.txt and natural-ambience-media.json.
+
+### Everest summit route (game adaptation)
+The upper expedition uses a graded, switchback-heavy route instead of one continuous wall: approximately 2,001 game metres of walking traverses and 60 metres of technical fixed-rope climbing. Follow the marked trail with W/S, use A/D to steer on walking sections, and use the technical rope only where the trail steepens. The trail map distinguishes walking segments from fixed-rope pitches. Kiran and Nims Dai use terrain-aware feet and separate climbing contacts; the directed practice mode does not overwrite story saves. This is a fictional, compressed game route, not real mountaineering navigation.
